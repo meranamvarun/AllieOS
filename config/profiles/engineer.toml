@@ -1,4 +1,4 @@
 id = "engineer"
 name = "Engineer"
 description = "Software, electronics, automation, CAD, and hardware integration essentials."
-packages = ["base-devel", "cmake", "freecad", "git", "kicad", "minicom", "podman", "python"]
+packages = ["build-essential", "cmake", "git", "kicad", "librecad", "minicom", "openscad", "podman", "python3"]

@@ -1,11 +1,11 @@
 # Architecture
 
-AllieOS is a thin, auditable layer over Omarchy 4.
+AllieOS is a thin, auditable layer over Kubuntu 26.04 LTS.
 
 ```text
-Omarchy (Arch Linux + Hyprland)
+Kubuntu (Ubuntu 26.04 LTS + KDE Plasma)
         |
-        +-- secure base configuration
+        +-- Kubuntu desktop defaults
         +-- AllieOS branding
         +-- alliectl role resolver
                 |
@@ -17,9 +17,9 @@ Omarchy (Arch Linux + Hyprland)
                 +-- technician
 ```
 
-Profiles are TOML data under `config/profiles`. `alliectl` validates them, combines selected profiles, removes duplicates, and delegates installation to pacman. Profiles deliberately contain package names rather than arbitrary shell hooks. System changes that cannot be represented as packages belong in separately reviewed, idempotent configuration modules.
+Profiles are TOML data under `config/profiles`. `alliectl` validates them, combines selected profiles, removes duplicates, and delegates installation to APT. Profiles deliberately contain package names rather than arbitrary shell hooks. System changes that cannot be represented as packages belong in separately reviewed, idempotent configuration modules.
 
-The builder extends the pinned Omarchy ISO checkout in a disposable directory. Its image package list feeds both the offline mirror and the installed root. A provisioning step runs after pacstrap and before the upstream checksums are computed. Source code, manifests, the union of all profile packages, and Micro-Manager are installed in the image to provide a complete offline pathology workstation. Profiles organize tools by workflow and can reproduce those tool sets on a regular Omarchy 4 installation. External components use named installers registered in `alliectl`; profile manifests cannot execute arbitrary hooks.
+The builder checks the SHA-256 of Kubuntu 26.04.1 amd64, extracts the live SquashFS and provisions it in a chroot. It installs the union of all profile packages from Ubuntu, builds Micro-Manager, and caches the pinned Orthanc image for offline use. The build records installed amd64 and architecture-independent package versions with dpkg-query, repacks the filesystem and replays the upstream boot layout. The installer and KDE Plasma desktop come from Kubuntu. The base image is pinned, while Ubuntu package revisions can change between builds.
 
 Future third-party applications must include a pinned upstream source, checksum/signature verification, license record, SBOM entry, sandbox decision, update owner, and documented removal path.
 

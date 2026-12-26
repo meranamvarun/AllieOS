@@ -27,9 +27,9 @@ DESKTOP
   chmod 0644 /usr/local/share/applications/org.micro-manager.MicroManager.desktop
 }
 
-if [[ "$(uname -s)" != "Linux" ]] || \
-   [[ ! -d /usr/share/omarchy ]]; then
-  echo "Micro-Manager installation requires AllieOS or a compatible base system." >&2
+source /etc/os-release
+if [[ $ID != ubuntu || $VERSION_ID != 26.04 || $(dpkg --print-architecture) != amd64 ]]; then
+  echo "Requires Ubuntu 26.04 LTS (amd64)." >&2
   exit 2
 fi
 if [[ "${EUID}" -ne 0 ]]; then
@@ -47,8 +47,8 @@ if [[ -e /usr/local/bin/micromanager && ! -L /usr/local/bin/micromanager ]]; the
   exit 2
 fi
 
-# Dependencies are resolved by the profile and the ISO's offline package mirror.
-export JAVA_HOME=/usr/lib/jvm/java-11-openjdk
+# Dependencies are resolved by the profile and APT during image provisioning.
+export JAVA_HOME=/usr/lib/jvm/java-11-openjdk-amd64
 export PATH="$JAVA_HOME/bin:/usr/bin:$PATH"
 BUILD_DIR="$(mktemp -d -t allieos-micromanager.XXXXXXXX)"
 trap 'rm -rf -- "${BUILD_DIR}"' EXIT
@@ -59,7 +59,7 @@ curl --fail --location --proto '=https' --proto-redir '=https' --tlsv1.2 \
 printf '%s  %s\n' "${SWIG_SHA256}" "${BUILD_DIR}/swig.tar.gz" | sha256sum --check --status
 tar -xzf "${BUILD_DIR}/swig.tar.gz" -C "${BUILD_DIR}"
 pushd "${BUILD_DIR}/swig-${SWIG_VERSION}" >/dev/null
-./configure --prefix="${BUILD_DIR}/swig-prefix"
+./configure --without-pcre --prefix="${BUILD_DIR}/swig-prefix"
 make -j"$(nproc)" CXXFLAGS="-O2 -std=gnu++14"
 make install
 popd >/dev/null

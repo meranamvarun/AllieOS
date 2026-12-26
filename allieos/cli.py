@@ -20,7 +20,7 @@ from .profiles import (
     resolve_components,
     resolve_packages,
 )
-from .release import ReleaseError, read_pacman_inventory, write_release_metadata
+from .release import ReleaseError, read_dpkg_inventory, write_release_metadata
 
 
 STATE_FILE = Path("/var/lib/allieos/state.json")
@@ -43,16 +43,16 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers.add_parser("packages", help="list the packages required by all profiles")
     apply = subparsers.add_parser("apply", help="install one or more profiles")
     apply.add_argument("profiles", nargs="+")
-    apply.add_argument("--dry-run", action="store_true", help="print the pacman command without changing the system")
+    apply.add_argument("--dry-run", action="store_true", help="print the APT command without changing the system")
     subparsers.add_parser("status", help="show previously applied profiles")
     release = subparsers.add_parser("release-metadata", help="write SBOMs and SHA-256 checksums")
     release.add_argument("--output-dir", type=Path, default=Path("release"))
     release.add_argument("--artifact", action="append", type=Path, default=[], help="artifact to include in SHA256SUMS")
     release.add_argument("--source-date-epoch", type=int, help="fixed timestamp for reproducible output")
     release.add_argument(
-        "--pacman-inventory",
+        "--dpkg-inventory",
         type=Path,
-        help="Tab-separated pacman name, version and architecture file from the completed image; adds installed versions and architectures",
+        help="Tab-separated dpkg name, version and architecture file from the completed image; adds installed versions and architectures",
     )
     return parser
 
@@ -95,14 +95,15 @@ def _component_installer(component: str) -> Path:
 def _apply(
     names: Sequence[str], packages: Sequence[str], components: Sequence[str], dry_run: bool
 ) -> int:
-    command = ["pacman", "-S", "--needed", "--", *packages]
+    command = ["apt-get", "install", "--no-remove", "--", *packages]
     if dry_run:
         print(" ".join(command))
         for component in components:
             print(f"bash {_component_installer(component)}")
         return 0
-    if platform.system() != "Linux" or not Path("/usr/share/omarchy").is_dir():
-        raise ProfileError("profiles require an Omarchy 4 installation")
+    release = platform.freedesktop_os_release() if platform.system() == "Linux" else {}
+    if (release.get("ID"), release.get("VERSION_ID"), platform.machine()) != ("ubuntu", "26.04", "x86_64"):
+        raise ProfileError("profiles require Ubuntu 26.04 LTS (amd64)")
     if os.geteuid() != 0:
         raise ProfileError("apply must be run as root (try: sudo alliectl apply ...)")
     subprocess.run(command, check=True)
@@ -140,7 +141,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 args.dry_run,
             )
         if args.command == "release-metadata":
-            package_inventory = read_pacman_inventory(args.pacman_inventory) if args.pacman_inventory else None
+            package_inventory = read_dpkg_inventory(args.dpkg_inventory) if args.dpkg_inventory else None
             paths = write_release_metadata(
                 profiles.values(),
                 args.output_dir,

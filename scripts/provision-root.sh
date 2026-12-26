@@ -1,14 +1,26 @@
 #!/usr/bin/env bash
+# Runs inside the extracted Kubuntu filesystem in a private mount namespace.
 set -euo pipefail
-root=${1:?expected Omarchy target root}
-cd /builder/allieos
-bash scripts/install-allieos.sh "$root"
-cp -r orthanc-* "$root/opt/allieos/"
-arch-chroot "$root" /usr/libexec/allieos/install-micromanager.sh
-arch-chroot "$root" /usr/libexec/allieos/install-pathology-platform.sh
-arch-chroot "$root" test -x /usr/local/bin/micromanager
-arch-chroot "$root" /usr/local/bin/alliectl list
-# Query the actual installed database, including architecture for 'any' packages.
-awk '/^%NAME%$/ {getline name} /^%VERSION%$/ {getline version}
-     /^%ARCH%$/ {getline arch; print name "\t" version "\t" arch}' \
-  "$root"/var/lib/pacman/local/*/desc | LC_ALL=C sort > /out/pacman.tsv
+cd /run/allieos
+export DEBIAN_FRONTEND=noninteractive
+export LC_ALL=C.UTF-8
+[[ -x /usr/bin/plasmashell ]] || { echo "Missing Plasma desktop" >&2; exit 1; }
+
+# Live media can ship with only a cdrom source. Keep build sources temporary.
+cat > /run/ubuntu.list <<'EOF'
+deb http://archive.ubuntu.com/ubuntu resolute main restricted universe multiverse
+deb http://archive.ubuntu.com/ubuntu resolute-updates main restricted universe multiverse
+deb http://security.ubuntu.com/ubuntu resolute-security main restricted universe multiverse
+EOF
+apt_options=(-o Dir::Etc::sourcelist=/run/ubuntu.list -o Dir::Etc::sourceparts=-)
+apt-get "${apt_options[@]}" update
+packages=$(python3 -m allieos.cli --profile-dir config/profiles packages)
+mapfile -t targets <<< "$packages"
+apt-get "${apt_options[@]}" install -y --no-remove -- "${targets[@]}"
+bash scripts/install-allieos.sh
+/usr/libexec/allieos/install-micromanager.sh
+/usr/libexec/allieos/install-pathology-platform.sh
+apt-get clean
+dpkg-query -W -f='${db:Status-Status}\t${Package}\t${Version}\t${Architecture}\n' |
+  awk -F '\t' '$1 == "installed" && ($4 == "amd64" || $4 == "all") {print $2 "\t" $3 "\t" $4}' |
+  sort > /run/dpkg.tsv

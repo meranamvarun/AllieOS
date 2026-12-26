@@ -2,7 +2,7 @@
 
 The first AllieOS release is **0.1.0 — Rainbow Dress**.
 
-AllieOS layers a pathology and laboratory workstation on [Omarchy 4](https://omarchy.org/). Omarchy supplies Arch Linux, Hyprland, the installer, boot experience and system updates. AllieOS adds six professional profiles, a local pathology workflow and microscopy tools.
+AllieOS is a pathology and laboratory workstation based on [Kubuntu 26.04.1 LTS](https://cdimage.ubuntu.com/kubuntu/releases/26.04/release/) for amd64. Kubuntu supplies Ubuntu 26.04 LTS, KDE Plasma, the live installer and the boot environment. AllieOS adds six professional profiles, a local pathology workflow and microscopy tools.
 
 > **Clinical safety:** AllieOS is not a medical device and is not validated for diagnosis. Applications must be independently validated before clinical use. Never use real patient data in development or demonstrations.
 
@@ -18,41 +18,49 @@ python3 -m allieos.cli show pathology-lab
 python3 -m allieos.cli apply pathology-lab scientist --dry-run
 ```
 
-On AllieOS, update through Omarchy first, then run `sudo alliectl apply pathology-lab scientist`. Pacman uses the configured repositories without refreshing just the package databases. The ISO recipe preinstalls the union of all profiles. The pathology profile also builds [Micro-Manager](docs/third-party/micro-manager.md) and configures [Orthanc](docs/third-party/pathology-platform.md). Hardware-specific drivers require separate installation and validation.
+The ISO recipe preinstalls all six profiles. The pathology profile builds [Micro-Manager](docs/third-party/micro-manager.md) and configures [Orthanc](docs/third-party/pathology-platform.md). Hardware-specific drivers require separate installation and validation. The engineering profile uses OpenSCAD and LibreCAD, and the student profile uses Mnemosyne for flashcards.
 
-To add the tools to an existing Omarchy 4 installation, run the following from a reviewed checkout. Applying profiles installs system packages and runs the named component installers as root.
+### Install on an existing Ubuntu 26.04 LTS amd64 system
+
+Use a reviewed checkout with Ubuntu's Universe repository enabled. The installer offers to install `kubuntu-desktop` if Plasma is absent. Choose Plasma at login. The profile command runs APT and registered installers as root. Internet access is required for initial setup.
 
 ```bash
+sudo apt-get update
 sudo bash scripts/install-allieos.sh
 sudo alliectl apply pathology-lab scientist
 sudo systemctl start allie-orthanc
 ```
 
+Use Ubuntu's update tools for system packages. The pinned Micro-Manager build and Orthanc image have separate update procedures. Existing Arch installations require a fresh install on a separate disk or VM. Back up data before replacing any installation.
+
 ## Build the image
 
-Use a disposable x86_64 Linux VM with Bash, Git, Python 3.11+, Docker Engine, Skopeo, network access and ample disk space for the mirror, uncompressed root and ISO. The [upstream builder](https://github.com/omacom/omarchy-iso) runs a privileged Docker container. Run from the repository root as a regular user.
+Use a disposable Ubuntu 26.04 amd64 VM with network access and ample disk space. The build uses root privileges for mounts and a chroot, including third-party builds. Only run trusted code. From the repository root run
 
 ```bash
-bash scripts/build-image.sh
+sudo apt-get update
+sudo apt-get install curl xorriso squashfs-tools python3 util-linux
+bash scripts/validate-packages.sh
+sudo bash scripts/build-image.sh
 ```
 
-The script fetches a pinned Omarchy ISO revision, extends its stable package list and provisions the target filesystem before compression. The upstream boot splash stays active. AllieOS adds a wallpaper under `/usr/share/backgrounds/allieos` and records its version in `/etc/allieos-release`.
+The builder verifies the pinned Kubuntu ISO, extracts its live filesystem, installs all profiles and external components, and repacks it with the original boot layout. APT resolves current versions at build time. The base ISO and working directories remain under `build/`. The image retains Kubuntu's boot and desktop defaults. AllieOS installs a wallpaper under `/usr/share/backgrounds/allieos` and writes `/etc/allieos-release`.
 
-Find the ISO in `build/live/` and SPDX, CycloneDX, the package inventory and SHA-256 checksums in `build/release/`. Each run also leaves a fresh builder checkout under `build/omarchy.*`. Test the live session and install to a blank virtual disk. Reboot offline and verify `alliectl list`, both application launchers and the archive service.
+Find the ISO in `build/live/` and the dpkg inventory, SPDX and CycloneDX SBOMs, and checksums in `build/release/`. Test the live Plasma session, install to a blank virtual disk without networking, then reboot offline. Verify `alliectl list`, both application launchers and the archive service.
 
 ```bash
 python3 -m allieos.cli release-metadata --output-dir build/release \
-  --pacman-inventory build/release/pacman.tsv --artifact build/live/allieos-rainbow-dress-0.1.0-x86_64.iso
+  --dpkg-inventory build/release/dpkg.tsv --artifact build/live/allieos-rainbow-dress-0.1.0-amd64.iso
 ```
 
-The SBOMs cover role packages and named external components. Omitting the tab-separated pacman inventory produces unversioned package entries. The image build fails if a declared package is missing.
+The SBOMs cover role packages and named external components. Omitting the tab-separated dpkg inventory produces unversioned package entries. The image build fails if a declared package is missing.
 
 ## Develop
 
 ```bash
 python3 -m unittest discover -s tests -v
 python3 -m allieos.cli list
-bash ./scripts/validate-packages.sh   # on an updated Omarchy system
+bash ./scripts/validate-packages.sh   # on an Ubuntu 26.04 system after apt-get update
 ```
 
 See [the product and delivery plan](docs/PROJECT_PLAN.md), [architecture decisions](docs/ARCHITECTURE.md), and [security policy](SECURITY.md).

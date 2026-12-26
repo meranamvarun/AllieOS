@@ -25,12 +25,13 @@ class BrandingTests(unittest.TestCase):
             ElementTree.parse(source)
             self.assertIn(f'Image("{asset}.png")', script)
 
-    def test_image_preserves_omarchy_identity(self):
+    def test_image_preserves_ubuntu_identity(self):
         script = (ROOT / "scripts" / "install-allieos.sh").read_text(encoding="utf-8")
-        self.assertIn("/usr/share/omarchy", script)
+        self.assertIn("kubuntu-desktop", script)
         self.assertIn("branding/allieos-wallpaper.svg", script)
-        self.assertIn("AllieOS 0.1.0 (Rainbow Dress) on Omarchy", script)
-        self.assertNotIn("/etc/os-release", script)
+        self.assertIn("AllieOS 0.1.0 (Rainbow Dress) on Ubuntu 26.04 LTS with KDE Plasma", script)
+        self.assertIn("source /etc/os-release", script)
+        self.assertNotIn("> /etc/os-release", script)
 
 
 if __name__ == "__main__":

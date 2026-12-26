@@ -9,7 +9,7 @@ from allieos.release import (
     PackageMetadata,
     ReleaseError,
     build_sboms,
-    read_pacman_inventory,
+    read_dpkg_inventory,
     write_release_metadata,
 )
 
@@ -86,27 +86,27 @@ class ReleaseTests(unittest.TestCase):
             self.assertIn("allieos.cdx.json", entries)
             json.loads((root / "release" / "allieos.spdx.json").read_text())
 
-    def test_pacman_inventory_enriches_package_versions_and_architectures(self):
+    def test_dpkg_inventory_enriches_package_versions_and_architectures(self):
         profiles = [Profile("lab", "Lab", "Lab profile", ("dcmtk",))]
-        inventory = {"dcmtk": PackageMetadata("3.7.1-2", "x86_64")}
+        inventory = {"dcmtk": PackageMetadata("3.7.1-2", "amd64")}
         spdx, cyclonedx = build_sboms(profiles, 0, inventory)
 
         self.assertEqual(spdx["packages"][0]["versionInfo"], "3.7.1-2")
-        self.assertIn("pkg:alpm/arch/dcmtk@3.7.1-2?arch=x86_64", spdx["packages"][0]["externalRefs"][0]["referenceLocator"])
+        self.assertIn("pkg:deb/ubuntu/dcmtk@3.7.1-2?arch=amd64", spdx["packages"][0]["externalRefs"][0]["referenceLocator"])
         self.assertEqual(cyclonedx["components"][0]["version"], "3.7.1-2")
         self.assertIn(
-            {"name": "allieos:architecture", "value": "x86_64"},
+            {"name": "allieos:architecture", "value": "amd64"},
             cyclonedx["components"][0]["properties"],
         )
 
-    def test_pacman_inventory_parser_only_returns_installed_packages(self):
-        status = "dcmtk\t3.7.1-2\tx86_64\n"
+    def test_dpkg_inventory_parser_only_returns_installed_packages(self):
+        status = "dcmtk\t3.7.1-2\tamd64\n"
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "status"
             path.write_text(status, encoding="utf-8")
             self.assertEqual(
-                read_pacman_inventory(path),
-                {"dcmtk": PackageMetadata("3.7.1-2", "x86_64")},
+                read_dpkg_inventory(path),
+                {"dcmtk": PackageMetadata("3.7.1-2", "amd64")},
             )
 
     def test_bad_inventory_is_rejected(self):
@@ -115,7 +115,7 @@ class ReleaseTests(unittest.TestCase):
             for data in ("missing columns", "git\t1\tany\n" * 2):
                 path.write_text(data)
                 with self.assertRaises(ReleaseError):
-                    read_pacman_inventory(path)
+                    read_dpkg_inventory(path)
 
     def test_inventory_must_contain_every_declared_package(self):
         profiles = [Profile("lab", "Lab", "Lab profile", ("dcmtk", "orthanc"))]
@@ -123,7 +123,7 @@ class ReleaseTests(unittest.TestCase):
             build_sboms(
                 profiles,
                 0,
-                {"dcmtk": PackageMetadata("3.7.1-2", "x86_64")},
+                {"dcmtk": PackageMetadata("3.7.1-2", "amd64")},
             )
 
     def test_missing_artifact_is_rejected_before_writing(self):

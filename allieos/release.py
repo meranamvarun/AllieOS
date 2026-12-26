@@ -24,7 +24,7 @@ class ReleaseError(ValueError):
 
 @dataclass(frozen=True)
 class PackageMetadata:
-    """Version and architecture reported by pacman for an installed package."""
+    """Version and architecture reported by dpkg for an installed package."""
 
     version: str
     architecture: str
@@ -76,8 +76,8 @@ def _inventory(profiles: Iterable[Profile]) -> dict[str, list[str]]:
     return {name: sorted(ids) for name, ids in sorted(membership.items())}
 
 
-def read_pacman_inventory(path: Path) -> dict[str, PackageMetadata]:
-    """Read the tab-separated inventory exported from pacman's local database."""
+def read_dpkg_inventory(path: Path) -> dict[str, PackageMetadata]:
+    """Read the tab-separated inventory exported from dpkg's local database."""
     packages = {}
     for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         fields = line.split("\t")
@@ -89,7 +89,7 @@ def read_pacman_inventory(path: Path) -> dict[str, PackageMetadata]:
 
 
 def _package_purl(name: str, metadata: PackageMetadata | None) -> str:
-    purl = f"pkg:alpm/arch/{quote(name, safe='')}"
+    purl = f"pkg:deb/ubuntu/{quote(name, safe='')}"
     if metadata is not None:
         purl += f"@{quote(metadata.version, safe='')}?arch={quote(metadata.architecture, safe='')}"
     return purl

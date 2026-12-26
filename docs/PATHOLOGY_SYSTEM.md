@@ -104,7 +104,7 @@ not an invitation to repair the audit table in place.
 
 ## Bundled components and licenses
 
-The ISO bundles the workflow and archive stack. The Omarchy builder resolves Arch packages through pacman. Both SBOMs record the Orthanc image digest and AllieOS integration.
+The ISO bundles the workflow and archive stack. The Kubuntu image builder resolves Ubuntu packages through APT. Both SBOMs record the Orthanc image digest and AllieOS integration.
 
 | Component | Role | Upstream license | Boundary and obligation |
 | --- | --- | --- | --- |

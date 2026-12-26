@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ ! -d /usr/share/omarchy ]]; then
-  echo "The pathology platform requires Omarchy 4." >&2
+source /etc/os-release
+if [[ $ID != ubuntu || $VERSION_ID != 26.04 || $(dpkg --print-architecture) != amd64 ]]; then
+  echo "Requires Ubuntu 26.04 LTS (amd64)." >&2
   exit 2
 fi
 if [[ "${EUID}" -ne 0 ]]; then
@@ -11,7 +12,7 @@ if [[ "${EUID}" -ne 0 ]]; then
 fi
 
 install -d -m 0755 /usr/local/bin /usr/local/share/applications /usr/lib/systemd/user /opt/allieos
-digest=$(PYTHONPATH=/opt/allieos /usr/bin/python -c 'from allieos.release import ORTHANC_DIGEST; print(ORTHANC_DIGEST)')
+digest=$(PYTHONPATH=/opt/allieos /usr/bin/python3 -c 'from allieos.release import ORTHANC_DIGEST; print(ORTHANC_DIGEST)')
 archive=/opt/allieos/orthanc-${digest#sha256:}
 if [[ ! -s $archive/manifest.json ]]; then
   skopeo copy --preserve-digests "docker://docker.io/orthancteam/orthanc@$digest" "dir:$archive"
@@ -30,6 +31,7 @@ chmod 0755 /usr/local/bin/allie-pathology
 cat > /usr/local/bin/allie-pathology-launch <<'LAUNCHER'
 #!/bin/sh
 set -eu
+mkdir -p "$HOME/.local/share/allieos"
 systemctl --user start allie-pathology.service
 attempt=0
 while ! curl --fail --silent http://127.0.0.1:8090/healthz >/dev/null; do
@@ -52,7 +54,6 @@ After=default.target
 
 [Service]
 Type=simple
-ExecStartPre=/usr/bin/mkdir -p %h/.local/share/allieos
 ExecStart=/usr/local/bin/allie-pathology --database=%h/.local/share/allieos/pathology.db --port=8090
 Restart=on-failure
 RestartSec=2

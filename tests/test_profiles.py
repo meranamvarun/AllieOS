@@ -38,8 +38,17 @@ class ProfileTests(unittest.TestCase):
         self.assertIn("micro-manager", profile.components)
         self.assertIn("pathology-platform", profile.components)
         self.assertTrue(
-            {"podman", "skopeo", "dcmtk", "openslide"}.issubset(profile.packages)
+            {"podman", "skopeo", "dcmtk", "openslide-tools"}.issubset(profile.packages)
         )
+
+    def test_apt_arguments_cannot_be_package_names(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "role.toml"
+            for argument in ("--allow-unauthenticated", "./local.deb", "git=1", "git*"):
+                with self.subTest(argument=argument):
+                    path.write_text(f'name="Role"\ndescription="Test"\npackages=["{argument}"]\n')
+                    with self.assertRaises(ProfileError):
+                        load_profile(path)
 
     def test_filename_and_id_must_match(self):
         with tempfile.TemporaryDirectory() as directory:

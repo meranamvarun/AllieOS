@@ -7,4 +7,4 @@ validate: test
 	python3 -m allieos.cli list
 
 image:
-	bash ./scripts/build-image.sh
+	sudo bash ./scripts/build-image.sh

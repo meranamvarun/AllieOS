@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+import re
 import tomllib
 
 
@@ -43,8 +44,8 @@ def load_profile(path: Path) -> Profile:
         raise ProfileError(f"{path}: description is required")
     if not isinstance(packages, list) or not packages:
         raise ProfileError(f"{path}: packages must be a non-empty list")
-    if any(not isinstance(item, str) or not item.strip() for item in packages):
-        raise ProfileError(f"{path}: package names must be non-empty strings")
+    if any(not isinstance(item, str) or not re.fullmatch(r"[a-z0-9][a-z0-9+.-]*", item) for item in packages):
+        raise ProfileError(f"{path}: invalid Debian package name")
     if len(packages) != len(set(packages)):
         raise ProfileError(f"{path}: packages must not contain duplicates")
     if not isinstance(components, list):
