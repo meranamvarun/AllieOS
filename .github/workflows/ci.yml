@@ -19,9 +19,17 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: CLI smoke test
         run: python -m allieos.cli apply pathology-lab scientist --dry-run
-      - name: Validate Ubuntu package names
+      - name: Check image scripts
         run: |
-          sudo add-apt-repository --yes universe
-          sudo add-apt-repository --yes multiverse
-          sudo apt-get update
-          bash ./scripts/validate-packages.sh
+          for script in scripts/*.sh; do bash -n "$script"; done
+          revision=$(sed -n 's/^revision=//p' scripts/build-image.sh)
+          git init build/check
+          git -C build/check fetch --depth=1 https://github.com/omacom/omarchy-iso.git "$revision"
+          git -C build/check checkout --detach FETCH_HEAD
+          bash scripts/prepare-omarchy.sh build/check
+          bash -n build/check/builder/build-root-image.sh
+      - name: Resolve Arch packages
+        run: |
+          docker run --rm -v "$PWD:/src:ro" -w /src archlinux:base bash -ec '
+            pacman -Syu --noconfirm python
+            bash scripts/validate-packages.sh'

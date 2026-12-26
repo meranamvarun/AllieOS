@@ -2,7 +2,7 @@
 
 ## Product outcome
 
-AllieOS should make a safe, maintainable Ubuntu workstation easy to deploy for education, research, pathology imaging, laboratory support, and biomedical engineering. It should reduce setup time without implying that bundled software is automatically suitable for regulated clinical use.
+AllieOS should make a safe, maintainable Omarchy workstation easy to deploy for education, research, pathology imaging, laboratory support, and biomedical engineering. It should reduce setup time without implying that bundled software is automatically suitable for regulated clinical use.
 
 ## Users and first workflows
 
@@ -19,9 +19,9 @@ The two technician audiences in the initial brief are represented by `pathology-
 
 ## Principles
 
-1. Track Ubuntu LTS and upstream security updates; do not fork the kernel without a demonstrated need.
+1. Track Omarchy stable and upstream security updates; do not fork the kernel without a demonstrated need.
 2. Ship the pathology workstation tools in the ISO while retaining profiles as auditable workflow groupings.
-3. Prefer Ubuntu packages; isolate third-party software and record provenance when it is later introduced.
+3. Prefer Omarchy packages; isolate third-party software and record provenance when it is later introduced.
 4. Default to encryption, least privilege, automatic security updates, and no inbound services.
 5. Treat patient data as sensitive and keep it out of telemetry, logs, examples, tests, and bug reports.
 6. Label every clinical tool as evaluated, research-only, or approved by a deploying institution.
@@ -30,16 +30,16 @@ The two technician audiences in the initial brief are represented by `pathology-
 
 ### M0 — Foundation (implemented in this repository)
 
-- Ubuntu 24.04 LTS amd64 live-image recipe.
+- Omarchy 4 x86_64 live-image recipe.
 - Role manifest schema and `alliectl` CLI.
-- Initial package sets, branding, security-update defaults, tests, and CI.
+- Initial package sets, branding, upstream update integration, tests, and CI.
 - Explicit clinical safety and privacy boundaries.
 
-Exit: tests pass; manifests resolve; every package is available from configured Noble repositories; a live ISO boots in a VM.
+Exit: tests pass; manifests resolve; every package is available from configured Omarchy stable repositories; a live ISO boots in a VM.
 
 ### M1 — Installable developer preview
 
-- Integrate and brand Ubuntu Desktop Installer/Subiquity.
+- Validate the upstream Omarchy installer with the expanded system image.
 - Support UEFI, full-disk encryption, recovery, locale, keyboard, and accessibility.
 - Produce reproducible versioned artifacts, SBOMs, checksums, and signed provenance.
 - Add automated QEMU boot smoke tests and a hardware compatibility matrix.
@@ -72,8 +72,8 @@ Exit: staged updates, disaster recovery, 30-day pilot, and administrator runbook
 
 ## Near-term backlog
 
-1. Build M0 on Ubuntu and record the first QEMU boot result.
-2. Remove or replace packages that fail Noble availability validation.
+1. Build M0 on Omarchy and record the first QEMU boot result.
+2. Remove or replace packages that fail Omarchy stable availability validation.
 3. Establish a release signing key and owner, then sign the generated checksums.
 4. Decide between a Subiquity layer and an OEM/autoinstall deployment path for M1.
 5. Recruit workflow owners and gather representative, de-identified file formats and device requirements.
@@ -82,7 +82,7 @@ Exit: staged updates, disaster recovery, 30-day pilot, and administrator runbook
 ## Success measures
 
 - New user reaches a role-ready desktop within 30 minutes.
-- Critical security updates reach supported images within 48 hours of Ubuntu publication.
+- Critical security updates reach supported images within 48 hours of Omarchy publication.
 - 95% of tested target hardware boots with networking, graphics, storage, and suspend working.
 - No patient-identifying data in builds, crash reports, CI, or default telemetry.
 - All shipped packages have recorded source, version, license, and update owner.

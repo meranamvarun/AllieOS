@@ -38,7 +38,7 @@ class ProfileTests(unittest.TestCase):
         self.assertIn("micro-manager", profile.components)
         self.assertIn("pathology-platform", profile.components)
         self.assertTrue(
-            {"orthanc", "orthanc-dicomweb", "orthanc-gdcm", "orthanc-wsi"}.issubset(profile.packages)
+            {"podman", "skopeo", "dcmtk", "openslide"}.issubset(profile.packages)
         )
 
     def test_filename_and_id_must_match(self):

@@ -20,7 +20,7 @@ from .profiles import (
     resolve_components,
     resolve_packages,
 )
-from .release import ReleaseError, read_dpkg_status, write_release_metadata
+from .release import ReleaseError, read_pacman_inventory, write_release_metadata
 
 
 STATE_FILE = Path("/var/lib/allieos/state.json")
@@ -43,16 +43,16 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers.add_parser("packages", help="list the packages required by all profiles")
     apply = subparsers.add_parser("apply", help="install one or more profiles")
     apply.add_argument("profiles", nargs="+")
-    apply.add_argument("--dry-run", action="store_true", help="print the apt command without changing the system")
+    apply.add_argument("--dry-run", action="store_true", help="print the pacman command without changing the system")
     subparsers.add_parser("status", help="show previously applied profiles")
     release = subparsers.add_parser("release-metadata", help="write SBOMs and SHA-256 checksums")
     release.add_argument("--output-dir", type=Path, default=Path("release"))
     release.add_argument("--artifact", action="append", type=Path, default=[], help="artifact to include in SHA256SUMS")
     release.add_argument("--source-date-epoch", type=int, help="fixed timestamp for reproducible output")
     release.add_argument(
-        "--dpkg-status",
+        "--pacman-inventory",
         type=Path,
-        help="dpkg status file from the completed image; adds installed versions and architectures",
+        help="Tab-separated pacman name, version and architecture file from the completed image; adds installed versions and architectures",
     )
     return parser
 
@@ -95,25 +95,16 @@ def _component_installer(component: str) -> Path:
 def _apply(
     names: Sequence[str], packages: Sequence[str], components: Sequence[str], dry_run: bool
 ) -> int:
-    command = ["apt-get", "install", "--yes", *packages]
+    command = ["pacman", "-S", "--needed", "--", *packages]
     if dry_run:
         print(" ".join(command))
         for component in components:
             print(f"bash {_component_installer(component)}")
         return 0
-    if platform.system() != "Linux" or not Path("/etc/os-release").exists():
-        raise ProfileError("profiles can only be applied on AllieOS or a compatible Linux system")
-    os_release = Path("/etc/os-release").read_text(encoding="utf-8")
-    release_fields = dict(
-        line.split("=", 1) for line in os_release.splitlines() if "=" in line
-    )
-    system_id = release_fields.get("ID", "").strip('"')
-    compatible_ids = release_fields.get("ID_LIKE", "").strip('"').split()
-    if system_id not in {"allieos", "ubuntu"} and "ubuntu" not in compatible_ids:
-        raise ProfileError("profiles require AllieOS or an Ubuntu-compatible base")
+    if platform.system() != "Linux" or not Path("/usr/share/omarchy").is_dir():
+        raise ProfileError("profiles require an Omarchy 4 installation")
     if os.geteuid() != 0:
         raise ProfileError("apply must be run as root (try: sudo alliectl apply ...)")
-    subprocess.run(["apt-get", "update"], check=True)
     subprocess.run(command, check=True)
     for component in components:
         subprocess.run(["bash", str(_component_installer(component))], check=True)
@@ -149,7 +140,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 args.dry_run,
             )
         if args.command == "release-metadata":
-            package_inventory = read_dpkg_status(args.dpkg_status) if args.dpkg_status else None
+            package_inventory = read_pacman_inventory(args.pacman_inventory) if args.pacman_inventory else None
             paths = write_release_metadata(
                 profiles.values(),
                 args.output_dir,

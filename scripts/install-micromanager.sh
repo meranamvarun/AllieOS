@@ -28,7 +28,7 @@ DESKTOP
 }
 
 if [[ "$(uname -s)" != "Linux" ]] || \
-   ! grep -Eq '^ID=(allieos|ubuntu)$' /etc/os-release; then
+   [[ ! -d /usr/share/omarchy ]]; then
   echo "Micro-Manager installation requires AllieOS or a compatible base system." >&2
   exit 2
 fi
@@ -47,10 +47,9 @@ if [[ -e /usr/local/bin/micromanager && ! -L /usr/local/bin/micromanager ]]; the
   exit 2
 fi
 
-apt-get install --yes \
-  ant autoconf autoconf-archive automake build-essential ca-certificates curl git \
-  libboost-all-dev libpcre3-dev libtool openjdk-11-jdk pkg-config subversion
-
+# Dependencies are resolved by the profile and the ISO's offline package mirror.
+export JAVA_HOME=/usr/lib/jvm/java-11-openjdk
+export PATH="$JAVA_HOME/bin:/usr/bin:$PATH"
 BUILD_DIR="$(mktemp -d -t allieos-micromanager.XXXXXXXX)"
 trap 'rm -rf -- "${BUILD_DIR}"' EXIT
 
@@ -61,7 +60,7 @@ printf '%s  %s\n' "${SWIG_SHA256}" "${BUILD_DIR}/swig.tar.gz" | sha256sum --chec
 tar -xzf "${BUILD_DIR}/swig.tar.gz" -C "${BUILD_DIR}"
 pushd "${BUILD_DIR}/swig-${SWIG_VERSION}" >/dev/null
 ./configure --prefix="${BUILD_DIR}/swig-prefix"
-make -j"$(nproc)"
+make -j"$(nproc)" CXXFLAGS="-O2 -std=gnu++14"
 make install
 popd >/dev/null
 

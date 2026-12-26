@@ -9,7 +9,7 @@ from allieos.release import (
     PackageMetadata,
     ReleaseError,
     build_sboms,
-    read_dpkg_status,
+    read_pacman_inventory,
     write_release_metadata,
 )
 
@@ -28,7 +28,7 @@ class ReleaseTests(unittest.TestCase):
             for profile in discover_profiles(ROOT / "config" / "profiles").values()
             for package in profile.packages
         }
-        components = {"Micro-Manager", "AllieOS Pathology Platform Integration"}
+        components = {"Micro-Manager", "AllieOS Pathology Platform Integration", "Orthanc with DICOMweb, GDCM and WSI"}
         self.assertEqual({item["name"] for item in spdx["packages"]}, expected | components)
         self.assertEqual({item["name"] for item in cyclonedx["components"]}, expected | components)
         self.assertEqual(spdx["creationInfo"]["created"], "1970-01-01T00:00:00Z")
@@ -86,39 +86,36 @@ class ReleaseTests(unittest.TestCase):
             self.assertIn("allieos.cdx.json", entries)
             json.loads((root / "release" / "allieos.spdx.json").read_text())
 
-    def test_dpkg_status_enriches_package_versions_and_architectures(self):
+    def test_pacman_inventory_enriches_package_versions_and_architectures(self):
         profiles = [Profile("lab", "Lab", "Lab profile", ("dcmtk",))]
-        inventory = {"dcmtk": PackageMetadata("3.6.7-9ubuntu2", "amd64")}
+        inventory = {"dcmtk": PackageMetadata("3.7.1-2", "x86_64")}
         spdx, cyclonedx = build_sboms(profiles, 0, inventory)
 
-        self.assertEqual(spdx["packages"][0]["versionInfo"], "3.6.7-9ubuntu2")
-        self.assertIn("@3.6.7-9ubuntu2?arch=amd64", spdx["packages"][0]["externalRefs"][0]["referenceLocator"])
-        self.assertEqual(cyclonedx["components"][0]["version"], "3.6.7-9ubuntu2")
+        self.assertEqual(spdx["packages"][0]["versionInfo"], "3.7.1-2")
+        self.assertIn("pkg:alpm/arch/dcmtk@3.7.1-2?arch=x86_64", spdx["packages"][0]["externalRefs"][0]["referenceLocator"])
+        self.assertEqual(cyclonedx["components"][0]["version"], "3.7.1-2")
         self.assertIn(
-            {"name": "allieos:architecture", "value": "amd64"},
+            {"name": "allieos:architecture", "value": "x86_64"},
             cyclonedx["components"][0]["properties"],
         )
 
-    def test_dpkg_status_parser_only_returns_installed_packages(self):
-        status = """Package: dcmtk
-Status: install ok installed
-Architecture: amd64
-Version: 3.6.7-9ubuntu2
-Description: DICOM toolkit
- continued description
-
-Package: removed-package
-Status: deinstall ok config-files
-Architecture: amd64
-Version: 1.0
-"""
+    def test_pacman_inventory_parser_only_returns_installed_packages(self):
+        status = "dcmtk\t3.7.1-2\tx86_64\n"
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "status"
             path.write_text(status, encoding="utf-8")
             self.assertEqual(
-                read_dpkg_status(path),
-                {"dcmtk": PackageMetadata("3.6.7-9ubuntu2", "amd64")},
+                read_pacman_inventory(path),
+                {"dcmtk": PackageMetadata("3.7.1-2", "x86_64")},
             )
+
+    def test_bad_inventory_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "packages"
+            for data in ("missing columns", "git\t1\tany\n" * 2):
+                path.write_text(data)
+                with self.assertRaises(ReleaseError):
+                    read_pacman_inventory(path)
 
     def test_inventory_must_contain_every_declared_package(self):
         profiles = [Profile("lab", "Lab", "Lab profile", ("dcmtk", "orthanc"))]
@@ -126,7 +123,7 @@ Version: 1.0
             build_sboms(
                 profiles,
                 0,
-                {"dcmtk": PackageMetadata("3.6.7-9ubuntu2", "amd64")},
+                {"dcmtk": PackageMetadata("3.7.1-2", "x86_64")},
             )
 
     def test_missing_artifact_is_rejected_before_writing(self):

@@ -1,5 +1,5 @@
 id = "pathology-lab"
 name = "Pathology and laboratory"
 description = "End-to-end pathology workflow, whole-slide archive and viewer, DICOM, microscopy, barcode, and laboratory utilities."
-packages = ["ant", "autoconf", "autoconf-archive", "automake", "build-essential", "ca-certificates", "curl", "dcmtk", "gimagereader", "git", "imagemagick", "libboost-all-dev", "libopenjp2-tools", "libpcre3-dev", "libtool", "openjdk-11-jdk", "openslide-tools", "orthanc", "orthanc-dicomweb", "orthanc-gdcm", "orthanc-wsi", "pkg-config", "python3-openslide", "subversion", "zbar-tools"]
+packages = ["ant", "autoconf", "autoconf-archive", "automake", "base-devel", "boost", "boost-libs", "ca-certificates", "curl", "dcmtk", "gimagereader-gtk", "git", "imagemagick", "jdk11-openjdk", "libtool", "openjpeg2", "openslide", "pcre", "pkgconf", "podman", "python", "skopeo", "subversion", "xdg-utils", "zbar"]
 components = ["micro-manager", "pathology-platform"]

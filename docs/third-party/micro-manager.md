@@ -1,6 +1,6 @@
 # Micro-Manager provenance and lifecycle
 
-Micro-Manager is preinstalled in the AllieOS live ISO and is installed by the optional `pathology-lab` profile on an existing Ubuntu system. Upstream does not publish a Linux binary, so AllieOS builds it from source inside the live-image chroot.
+Micro-Manager is preinstalled in the AllieOS live ISO and is installed by the optional `pathology-lab` profile on an existing Omarchy 4 system. Upstream does not publish a Linux binary, so AllieOS builds it from source inside the live-image chroot.
 
 | Field | Value |
 | --- | --- |
@@ -17,6 +17,6 @@ The installer also builds SWIG 3.0.12 from its HTTPS source archive after checki
 
 The application is installed version-by-version under `/opt/micro-manager`, with `/usr/local/bin/micromanager` pointing to the selected version and a desktop entry in `/usr/local/share/applications`. It is not sandboxed because microscope and camera control requires direct hardware access. Only users authorized to operate the attached instrument should receive the necessary device permissions.
 
-To remove this version, remove `/usr/local/bin/micromanager` if it points to the directory above, remove `/usr/local/share/applications/org.micro-manager.MicroManager.desktop`, then remove `/opt/micro-manager/2.0.3-bba80619603c`. Build dependencies are intentionally left installed because APT cannot safely determine whether another development workflow needs them.
+To remove this version, remove `/usr/local/bin/micromanager` if it points to the directory above, remove `/usr/local/share/applications/org.micro-manager.MicroManager.desktop`, then remove `/opt/micro-manager/2.0.3-bba80619603c`. Build dependencies are intentionally left installed because pacman cannot safely determine whether another development workflow needs them.
 
 Micro-Manager and hardware-specific drivers must be validated with the exact microscope configuration before use. It is not approved for diagnostic use merely by being included in AllieOS.

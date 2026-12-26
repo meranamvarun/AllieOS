@@ -104,9 +104,7 @@ not an invitation to repair the audit table in place.
 
 ## Bundled components and licenses
 
-The ISO bundles the workflow and archive stack. Ubuntu packages are resolved by
-live-build from the Noble repositories and appear in the generated SPDX and
-CycloneDX manifests. AllieOS-owned integration is also an explicit component.
+The ISO bundles the workflow and archive stack. The Omarchy builder resolves Arch packages through pacman. Both SBOMs record the Orthanc image digest and AllieOS integration.
 
 | Component | Role | Upstream license | Boundary and obligation |
 | --- | --- | --- | --- |
@@ -118,8 +116,8 @@ CycloneDX manifests. AllieOS-owned integration is also an explicit component.
 | Keycloak, recommended identity provider | OIDC, roles, and session policy | Apache-2.0 | Preserve license/NOTICE and modifications. |
 
 License identifiers above describe the upstream projects at the time of review;
-the exact Ubuntu source package, subcomponents, and bundled libraries must be
-checked again before each release. Orthanc packages are represented in the ISO
+the exact container image, subcomponents, and bundled libraries must be
+checked again before each release. The Orthanc container is represented in the ISO
 SBOM. Slim, PostgreSQL, and Keycloak are not currently shipped.
 
 Starling was reviewed as an architectural reference, particularly its separation

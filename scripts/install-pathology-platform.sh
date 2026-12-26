@@ -1,13 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Integrate the AllieOS workflow service with the Ubuntu-packaged Orthanc stack.
-# The packages themselves are declared in the pathology-lab profile so they are
-# downloaded into the ISO by live-build and remain tracked by the release SBOM.
-
-if [[ "$(uname -s)" != "Linux" ]] || \
-   ! grep -Eq '^ID=(allieos|ubuntu)$' /etc/os-release; then
-  echo "The pathology platform installer requires AllieOS or a compatible base system." >&2
+if [[ ! -d /usr/share/omarchy ]]; then
+  echo "The pathology platform requires Omarchy 4." >&2
   exit 2
 fi
 if [[ "${EUID}" -ne 0 ]]; then
@@ -15,14 +10,13 @@ if [[ "${EUID}" -ne 0 ]]; then
   exit 2
 fi
 
-for package in orthanc orthanc-dicomweb orthanc-gdcm orthanc-wsi; do
-  dpkg-query -W -f='${Status}' "${package}" 2>/dev/null | grep -q 'install ok installed' || {
-    echo "Required package is not installed: ${package}" >&2
-    exit 2
-  }
-done
-
-install -d -m 0755 /usr/local/bin /usr/local/share/applications /usr/lib/systemd/user /etc/orthanc
+install -d -m 0755 /usr/local/bin /usr/local/share/applications /usr/lib/systemd/user /opt/allieos
+digest=$(PYTHONPATH=/opt/allieos /usr/bin/python -c 'from allieos.release import ORTHANC_DIGEST; print(ORTHANC_DIGEST)')
+archive=/opt/allieos/orthanc-${digest#sha256:}
+if [[ ! -s $archive/manifest.json ]]; then
+  skopeo copy --preserve-digests "docker://docker.io/orthancteam/orthanc@$digest" "dir:$archive"
+fi
+[[ $(skopeo inspect --format '{{.Digest}}' "dir:$archive") == "$digest" ]]
 
 cat > /usr/local/bin/allie-pathology <<'WRAPPER'
 #!/usr/bin/env python3
@@ -86,18 +80,25 @@ StartupNotify=true
 DESKTOP
 chmod 0644 /usr/local/share/applications/org.allieos.Pathology.desktop
 
-# Orthanc's Debian/Ubuntu service reads the JSON fragments in /etc/orthanc.
-# Keep the bundled archive on loopback; a site must explicitly configure an
-# authenticated TLS boundary before permitting remote access.
-cat > /etc/orthanc/zz-allieos-local.json <<'ORTHANC'
-{
-  "Name": "AllieOS Local WSI Archive",
-  "RemoteAccessAllowed": false,
-  "AuthenticationEnabled": false
-}
-ORTHANC
-chmod 0640 /etc/orthanc/zz-allieos-local.json
-chown root:orthanc /etc/orthanc/zz-allieos-local.json
+# Publish only on the host's loopback interface.
+cat > /etc/systemd/system/allie-orthanc.service <<UNIT
+[Unit]
+Description=AllieOS local Orthanc archive
+After=local-fs.target
 
-systemctl enable orthanc.service >/dev/null 2>&1 || true
-echo "Installed the bundled AllieOS pathology workflow and local WSI archive integration."
+[Service]
+ExecStartPre=/usr/bin/skopeo copy dir:$archive containers-storage:localhost/allieos-orthanc:${digest#sha256:}
+ExecStart=/usr/bin/podman run --rm --replace --pull=never --name allie-orthanc \\
+  -p 127.0.0.1:8042:8042 -p 127.0.0.1:4242:4242 \\
+  -v allie-orthanc:/var/lib/orthanc/db \\
+  -e DICOM_WEB_PLUGIN_ENABLED=true -e GDCM_PLUGIN_ENABLED=true -e WSI_PLUGIN_ENABLED=true \\
+  -e ORTHANC__AUTHENTICATION_ENABLED=false localhost/allieos-orthanc:${digest#sha256:}
+ExecStop=/usr/bin/podman stop allie-orthanc
+TimeoutStartSec=300
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+systemctl enable allie-orthanc.service
+echo "Installed AllieOS Pathology. The archive starts at boot."

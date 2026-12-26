@@ -24,13 +24,22 @@ class ReleaseError(ValueError):
 
 @dataclass(frozen=True)
 class PackageMetadata:
-    """Version and architecture reported by dpkg for an installed package."""
+    """Version and architecture reported by pacman for an installed package."""
 
     version: str
     architecture: str
 
 
+ORTHANC_DIGEST = "sha256:d5a180a2ef7dfdd2d5ad4fce20efb5ddbd9c6ddb1e78c29f6284494560cda441"
+
 EXTERNAL_COMPONENTS = {
+    "orthanc": {
+        "name": "Orthanc with DICOMweb, GDCM and WSI",
+        "version": ORTHANC_DIGEST,
+        "revision": ORTHANC_DIGEST,
+        "source": "NOASSERTION",
+        "purl": f"pkg:oci/orthanc@{ORTHANC_DIGEST}?repository_url=docker.io%2Forthancteam%2Forthanc",
+    },
     "micro-manager": {
         "name": "Micro-Manager",
         "version": "2.0.3",
@@ -67,50 +76,20 @@ def _inventory(profiles: Iterable[Profile]) -> dict[str, list[str]]:
     return {name: sorted(ids) for name, ids in sorted(membership.items())}
 
 
-def read_dpkg_status(path: Path) -> dict[str, PackageMetadata]:
-    """Read installed package versions from a dpkg status database."""
-    try:
-        contents = path.read_text(encoding="utf-8")
-    except OSError as error:
-        raise ReleaseError(f"cannot read dpkg status file {path}: {error}") from error
-
-    packages: dict[str, PackageMetadata] = {}
-    for paragraph_number, paragraph in enumerate(re.split(r"\n\s*\n", contents.strip()), 1):
-        if not paragraph.strip():
-            continue
-        fields: dict[str, str] = {}
-        current_field: str | None = None
-        for line in paragraph.splitlines():
-            if line.startswith((" ", "\t")):
-                if current_field is None:
-                    raise ReleaseError(
-                        f"invalid continuation in dpkg status paragraph {paragraph_number}"
-                    )
-                fields[current_field] += "\n" + line[1:]
-                continue
-            if ":" not in line:
-                raise ReleaseError(f"invalid dpkg status line in paragraph {paragraph_number}: {line}")
-            current_field, value = line.split(":", 1)
-            fields[current_field] = value.strip()
-
-        if fields.get("Status") != "install ok installed":
-            continue
-        missing = [field for field in ("Package", "Version", "Architecture") if not fields.get(field)]
-        if missing:
-            raise ReleaseError(
-                f"installed package in dpkg status paragraph {paragraph_number} is missing: "
-                + ", ".join(missing)
-            )
-        name = fields["Package"]
-        metadata = PackageMetadata(fields["Version"], fields["Architecture"])
-        if name in packages and packages[name] != metadata:
-            raise ReleaseError(f"dpkg status contains conflicting installed records for: {name}")
-        packages[name] = metadata
+def read_pacman_inventory(path: Path) -> dict[str, PackageMetadata]:
+    """Read the tab-separated inventory exported from pacman's local database."""
+    packages = {}
+    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        fields = line.split("\t")
+        if len(fields) != 3 or not all(fields) or fields[0] in packages:
+            raise ReleaseError(f"invalid or duplicate package at {path}:{number}")
+        name, version, arch = fields
+        packages[name] = PackageMetadata(version, arch)
     return dict(sorted(packages.items()))
 
 
 def _package_purl(name: str, metadata: PackageMetadata | None) -> str:
-    purl = f"pkg:deb/ubuntu/{quote(name, safe='')}"
+    purl = f"pkg:alpm/arch/{quote(name, safe='')}"
     if metadata is not None:
         purl += f"@{quote(metadata.version, safe='')}?arch={quote(metadata.architecture, safe='')}"
     return purl
@@ -135,6 +114,8 @@ def build_sboms(
     for profile in profiles:
         for component in profile.components:
             component_membership[component].append(profile.id)
+            if component == "pathology-platform":
+                component_membership["orthanc"].append(profile.id)
     created = _timestamp(source_date_epoch)
     fingerprint = json.dumps(
         {
