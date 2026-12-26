@@ -22,6 +22,11 @@ jobs:
       - name: Check image scripts
         run: |
           for script in scripts/*.sh; do bash -n "$script"; done
+      - name: Verify standalone live USB builder
+        run: |
+          python scripts/bundle-live.py
+          bash -n build/AllieOS-Build.sh
+          bash build/AllieOS-Build.sh --verify
       - name: Resolve KDE and all profiles on Ubuntu LTS
         run: |
           docker run --rm -v "$PWD:/src:ro" -w /src ubuntu:26.04 bash -ec '

@@ -2,34 +2,43 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [[ $(uname -sm) == "Linux x86_64" && $EUID == 0 ]] || {
-  echo "Run with sudo in a disposable Ubuntu amd64 VM." >&2
+  echo "Run with sudo in a disposable Ubuntu amd64 session." >&2
   exit 2
 }
 for program in curl xorriso unsquashfs mksquashfs python3 unshare; do
   command -v "$program" >/dev/null || { echo "Missing $program" >&2; exit 2; }
 done
 
-base=kubuntu-26.04.1-desktop-amd64.iso
-sha=831e4d4bb85098339ba43d3502cd6619b27e76daf37246a084cd68a6413090b8
+source scripts/kubuntu-base.sh
 mkdir -p build/live build/release
-if [[ ! -f build/$base ]]; then
-  curl -fL --retry 3 -o "build/$base.part" "https://cdimage.ubuntu.com/kubuntu/releases/26.04/release/$base"
-  mv "build/$base.part" "build/$base"
-fi
-printf '%s  %s\n' "$sha" "build/$base" | sha256sum -c -
+fetch_kubuntu build
 work=$(mktemp -d "$PWD/build/kubuntu.XXXXXXXX")
 root=$work/root
+echo "Extracting Kubuntu into $work"
 xorriso -osirrox on -indev "build/$base" \
   -extract /casper/filesystem.squashfs "$work/base.squashfs" \
   -extract /md5sum.txt "$work/original.md5"
-unsquashfs -d "$root" "$work/base.squashfs"
-
+unsquashfs -no-progress -d "$root" "$work/base.squashfs"
+rm "$work/base.squashfs"
 # Namespace teardown releases all mounts even if a component build fails.
 unshare --mount --propagation private bash -eu -s -- "$root" <<'PROVISION'
 root=$1
 mount -t proc proc "$root/proc"
 mount -t sysfs -o ro sysfs "$root/sys"
-mount --rbind /dev "$root/dev"
+# Give package scripts standard devices without exposing host disks in /dev.
+mount -t tmpfs -o mode=755 tmpfs "$root/dev"
+for dev in null zero full random urandom tty; do
+  touch "$root/dev/$dev"
+  mount --bind "/dev/$dev" "$root/dev/$dev"
+done
+mkdir "$root/dev/pts" "$root/dev/shm"
+mount -t devpts -o newinstance,ptmxmode=0666,mode=0620,gid=5 devpts "$root/dev/pts"
+ln -s pts/ptmx "$root/dev/ptmx"
+ln -s /proc/self/fd "$root/dev/fd"
+ln -s /proc/self/fd/0 "$root/dev/stdin"
+ln -s /proc/self/fd/1 "$root/dev/stdout"
+ln -s /proc/self/fd/2 "$root/dev/stderr"
+chmod 1777 "$root/dev/shm"
 mount -t tmpfs tmpfs "$root/run"
 mkdir "$root/run/allieos"
 cp -r allieos branding config docs scripts "$root/run/allieos/"
@@ -53,7 +62,8 @@ fi
 PROVISION
 
 mkdir "$work/casper"
-mksquashfs "$root" "$work/casper/filesystem.squashfs" -noappend -comp xz
+echo "Compressing AllieOS filesystem"
+mksquashfs "$root" "$work/casper/filesystem.squashfs" -noappend -no-progress -processors 2 -comp xz
 (
   cd "$work"
   # The BIOS boot image is patched when the boot layout is replayed.
@@ -65,6 +75,12 @@ output=$work/$(basename "$image")
 xorriso -indev "build/$base" -outdev "$output" \
   -compliance iso_9660_level=3 -map "$work/casper/filesystem.squashfs" /casper/filesystem.squashfs \
   -map "$work/md5sum.txt" /md5sum.txt -boot_image any replay -commit -end
+echo "Checking ISO boot records and embedded filesystem"
+xorriso -indev "$output" -report_el_torito plain > "$work/boot.txt"
+grep -q UEFI "$work/boot.txt"
+grep -q BIOS "$work/boot.txt"
+xorriso -abort_on FAILURE -return_with FAILURE 1 -indev "$output" \
+  -compare "$work/casper/filesystem.squashfs" /casper/filesystem.squashfs
 python3 -m allieos.cli --profile-dir config/profiles release-metadata \
   --output-dir build/release --dpkg-inventory build/release/dpkg.tsv \
   --artifact "$output"

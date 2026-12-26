@@ -33,6 +33,18 @@ sudo systemctl start allie-orthanc
 
 Use Ubuntu's update tools for system packages. The pinned Micro-Manager build and Orthanc image have separate update procedures. Existing Arch installations require a fresh install on a separate disk or VM. Back up data before replacing any installation.
 
+## Single-script build from a Kubuntu live USB
+
+Copy only [AllieOS-Build.sh](AllieOS-Build.sh) to a separate writable drive with at least 100 GiB free. Use ext4 or exFAT. Boot **Try Kubuntu** (amd64, 26.04 or 24.04), connect to the internet and open a terminal in the folder containing the script.
+
+```bash
+bash AllieOS-Build.sh
+```
+
+The builder requests sudo, installs tools in the live session and creates an 80 GiB temporary ext4 filesystem inside a file. It does not partition drives. Leave the terminal open and the computer plugged in. A new dated AllieOS folder contains the build log, source snapshot and, on success, the ISO, package inventory, SBOMs and checksums. The temporary file is removed after unmounting. Each retry starts a fresh build. Use a trusted drive and disconnect unrelated storage. Privileged third-party builds run on the live host in a chroot, which is not a security sandbox.
+
+Place `kubuntu-26.04.1-desktop-amd64.iso` beside the script to reuse a verified download. To regenerate the script from a development checkout, run `python3 scripts/bundle-live.py`. The regenerated script is saved under `build/`. Copy it to the repository root before publishing a new version. The bundle excludes the generated script itself. Check the package without root using `bash build/AllieOS-Build.sh --verify`.
+
 ## Build the image
 
 Use a disposable Ubuntu 26.04 amd64 VM with network access and ample disk space. The build uses root privileges for mounts and a chroot, including third-party builds. Only run trusted code. From the repository root run

@@ -1,0 +1,134 @@
+#!/usr/bin/env bash
+# AllieOS 0.1.0 - Kubuntu live USB builder. Run with bash, no Git checkout needed.
+set -Eeuo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C
+self=$(realpath -- "$0")
+payload_sha=@SHA256@
+unpack_source() {
+  base64 --decode <<'ALLIEOS_ARCHIVE'
+@ARCHIVE@
+ALLIEOS_ARCHIVE
+}
+fail() { echo "AllieOS: $*" >&2; exit 1; }
+case ${1:-} in
+  --help|-h)
+    echo "bash $self [mounted-output-directory]"
+    echo "Defaults to the script's directory. Requires a live Kubuntu session and 100 GiB free."
+    echo "Use --verify to check the embedded source without building."
+    exit 0 ;;
+  --verify)
+    actual=$(unpack_source | sha256sum)
+    [[ ${actual%% *} == "$payload_sha" ]] || fail "Damaged payload"
+    echo "AllieOS source archive verified."
+    exit 0 ;;
+esac
+(( $# <= 1 )) || fail "Pass one destination directory, quoted if it contains spaces."
+[[ $(uname -sm) == "Linux x86_64" ]] || fail "Boot the amd64 Kubuntu USB first."
+source /etc/os-release
+[[ $ID == ubuntu && ( $VERSION_ID == 26.04 || $VERSION_ID == 24.04 ) ]] ||
+  fail "Use a Kubuntu 26.04 or 24.04 live USB."
+[[ -e /cdrom/casper/filesystem.squashfs || -d /run/casper ]] || grep -Eq 'boot=casper|/casper/vmlinuz' /proc/cmdline || fail "Choose Try Kubuntu from the live USB."
+dest=$(realpath -e -- "${1:-$(dirname "$self")}")
+[[ -d $dest ]] || fail "Choose an existing directory on the build drive."
+fs=$(findmnt -n -o FSTYPE -T "$dest")
+case $fs in
+  ext4|xfs|btrfs|exfat|ntfs3) ;;
+  *) fail "Use a mounted ext4, XFS, Btrfs, exFAT or NTFS3 drive. Found $fs at $dest." ;;
+esac
+volume=$(python3 -c 'import os,sys
+p=sys.argv[1]
+while not os.path.ismount(p): p=os.path.dirname(p)
+print(p)' "$dest")
+[[ $volume != / && ! -d $volume/Windows/System32 ]] ||
+  fail "Choose a separate data drive, away from Windows and the live system."
+[[ $(df -B1 --output=avail "$dest" | tail -1) -ge 107374182400 ]] ||
+  fail "Need at least 100 GiB free in $dest."
+if (( EUID != 0 )); then
+  echo "Building in $dest. Root access is needed for live-session packages and filesystem mounts."
+  exec sudo -- bash "$self" "$dest"
+fi
+umask 022
+out=$(mktemp -d "$dest/AllieOS-$(date +%Y%m%d-%H%M%S)-XXXXXX")
+chmod 755 "$out" || true
+exec > >(tee "$out/build.log") 2>&1
+export PYTHONDONTWRITEBYTECODE=1
+echo "AllieOS output: $out"
+stage=preflight
+scratch=
+work=
+cleanup() {
+  local rc=$?
+  trap - EXIT
+  set +e
+  cd /
+  if [[ -n $work ]] && mountpoint -q "$work"; then
+    umount "$work" || { echo "Could not unmount $work. Keeping scratch file."; scratch=; rc=1; }
+  fi
+  if [[ -n $scratch && -f $scratch ]]; then rm -f -- "$scratch"; fi
+  if [[ -n $work ]] && ! mountpoint -q "$work"; then
+    rm -f -- "$work/ubuntu.list"
+    rmdir "$work"
+  fi
+  if (( rc != 0 )); then
+    echo "Build stopped during $stage (exit $rc). See $out/build.log"
+  else
+    echo "Finished. Verified ISO and checksums in $out"
+  fi
+  exit "$rc"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'echo "Failure in $stage at line $LINENO: $BASH_COMMAND" >&2' ERR
+unpack_source > "$out/source.tar.gz"
+printf '%s  %s\n' "$payload_sha" "$out/source.tar.gz" | sha256sum -c -
+work=$(mktemp -d /run/allieos.XXXXXXXX)
+stage="live build tools"
+export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
+cat > "$work/ubuntu.list" <<EOF
+deb http://archive.ubuntu.com/ubuntu $VERSION_CODENAME main universe
+deb http://archive.ubuntu.com/ubuntu $VERSION_CODENAME-updates main universe
+deb http://security.ubuntu.com/ubuntu $VERSION_CODENAME-security main universe
+EOF
+chmod 755 "$work"
+opts=(-o Dir::Etc::sourcelist="$work/ubuntu.list" -o Dir::Etc::sourceparts=-
+      -o Acquire::Retries=4 -o DPkg::Lock::Timeout=180 -o APT::Update::Error-Mode=any)
+apt-get "${opts[@]}" update
+apt-get "${opts[@]}" install -y --no-install-recommends --no-remove \
+  ca-certificates curl xorriso squashfs-tools python3 util-linux e2fsprogs
+rm -f "$work/ubuntu.list"
+stage="temporary Linux workspace"
+echo "Preparing an 80 GiB temporary disk file. This may take time on USB storage."
+scratch=$(mktemp "$out/work.XXXXXXXX")
+truncate -s 80G "$scratch"
+[[ -f $scratch && ! -L $scratch ]] || fail "Expected a regular workspace file."
+mkfs.ext4 -q -E nodiscard "$scratch"
+mount -t ext4 -o loop,exec,nodev,nosuid "$scratch" "$work"
+cd "$work"
+tar -xzf "$out/source.tar.gz" --no-same-owner
+stage="repository tests"
+python3 -m unittest discover -s tests -v
+for script in scripts/*.sh; do bash -n "$script"; done
+stage="Kubuntu ISO"
+source scripts/kubuntu-base.sh
+mkdir -p build
+for local_iso in "$dest/$base" "$(dirname "$self")/$base"; do
+  if [[ -f $local_iso ]] && printf '%s  %s\n' "$sha" "$local_iso" | sha256sum -c -; then
+    echo "Reusing verified $local_iso"
+    cp "$local_iso" "build/$base"
+    break
+  fi
+done
+stage="AllieOS image build"
+systemd-inhibit --what=sleep:idle --why="Building AllieOS" --mode=block \
+  bash scripts/build-image.sh </dev/null
+stage="export and final checksums"
+cp build/release/* "$out/"
+for iso in build/live/*.iso; do
+  name=$(basename "$iso")
+  cp "$iso" "$out/$name.partial"
+  mv "$out/$name.partial" "$out/$name"
+done
+cd "$out"
+sha256sum -c SHA256SUMS
+sync -f "$out"

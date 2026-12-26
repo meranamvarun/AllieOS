@@ -53,19 +53,19 @@ export PATH="$JAVA_HOME/bin:/usr/bin:$PATH"
 BUILD_DIR="$(mktemp -d -t allieos-micromanager.XXXXXXXX)"
 trap 'rm -rf -- "${BUILD_DIR}"' EXIT
 
-curl --fail --location --proto '=https' --proto-redir '=https' --tlsv1.2 \
+curl --retry 4 --fail --location --proto '=https' --proto-redir '=https' --tlsv1.2 \
   "https://downloads.sourceforge.net/project/swig/swig/swig-${SWIG_VERSION}/swig-${SWIG_VERSION}.tar.gz" \
   --output "${BUILD_DIR}/swig.tar.gz"
 printf '%s  %s\n' "${SWIG_SHA256}" "${BUILD_DIR}/swig.tar.gz" | sha256sum --check --status
 tar -xzf "${BUILD_DIR}/swig.tar.gz" -C "${BUILD_DIR}"
 pushd "${BUILD_DIR}/swig-${SWIG_VERSION}" >/dev/null
 ./configure --without-pcre --prefix="${BUILD_DIR}/swig-prefix"
-make -j"$(nproc)" CXXFLAGS="-O2 -std=gnu++14"
+make -j2 CXXFLAGS="-O2 -std=gnu++14"
 make install
 popd >/dev/null
 
 mkdir "${BUILD_DIR}/3rdpartypublic"
-svn checkout --quiet --revision "${MM_3RDPARTY_REVISION}" \
+svn checkout --non-interactive --quiet --revision "${MM_3RDPARTY_REVISION}" \
   https://svn.micro-manager.org/3rdpartypublic/classext \
   "${BUILD_DIR}/3rdpartypublic/classext"
 [[ "$(svn info --show-item revision "${BUILD_DIR}/3rdpartypublic/classext")" == "${MM_3RDPARTY_REVISION}" ]]
@@ -79,12 +79,13 @@ git -C "${BUILD_DIR}/micro-manager" submodule update --init --recursive --quiet
 export SWIG="${BUILD_DIR}/swig-prefix/bin/swig"
 pushd "${BUILD_DIR}/micro-manager" >/dev/null
 ./autogen.sh
-./configure --prefix="${INSTALL_DIR}"
+./configure --enable-java-app --with-java="$JAVA_HOME" --prefix="${INSTALL_DIR}"
 make fetchdeps
-make -j"$(nproc)"
+make -j2
 make install
 popd >/dev/null
 
+test -x "${INSTALL_DIR}/bin/micromanager"
 ln -sfn "${INSTALL_DIR}/bin/micromanager" /usr/local/bin/micromanager
 install_desktop_entry
 echo "Installed Micro-Manager ${MM_VERSION} at ${INSTALL_DIR}."
