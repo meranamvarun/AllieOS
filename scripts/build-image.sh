@@ -75,9 +75,17 @@ mksquashfs "$root" "$work/casper/filesystem.squashfs" -noappend -no-progress -pr
 ) > "$work/md5sum.txt"
 image=build/live/allieos-rainbow-dress-0.1.0-amd64.iso
 output=$work/$(basename "$image")
+boot_args=()
+for cfg in /boot/grub/grub.cfg /EFI/BOOT/grub.cfg /EFI/BOOT/GRUB.CFG; do
+  extracted="$work/$(echo "$cfg" | tr '/ ' '__')"
+  if xorriso -osirrox on -indev "build/$base" -extract "$cfg" "$extracted" >/dev/null 2>&1; then
+    sed -i 's/Kubuntu/AllieOS/g; s/kubuntu/allieos/g' "$extracted"
+    boot_args+=( -map "$extracted" "$cfg" )
+  fi
+done
 xorriso -indev "build/$base" -outdev "$output" \
   -compliance iso_9660_level=3 -map "$work/casper/filesystem.squashfs" /casper/filesystem.squashfs \
-  -map "$work/md5sum.txt" /md5sum.txt -boot_image any replay -commit -end
+  -map "$work/md5sum.txt" /md5sum.txt "${boot_args[@]}" -boot_image any replay -commit -end
 echo "Checking ISO boot records and embedded filesystem"
 xorriso -indev "$output" -report_el_torito plain > "$work/boot.txt"
 grep -q UEFI "$work/boot.txt"

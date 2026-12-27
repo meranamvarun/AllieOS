@@ -25,13 +25,18 @@ class BrandingTests(unittest.TestCase):
             ElementTree.parse(source)
             self.assertIn(f'Image("{asset}.png")', script)
 
-    def test_image_preserves_ubuntu_identity(self):
+    def test_image_sets_allieos_identity_and_boot_branding(self):
         script = (ROOT / "scripts" / "install-allieos.sh").read_text(encoding="utf-8")
         self.assertIn("kubuntu-desktop", script)
         self.assertIn("branding/allieos-wallpaper.svg", script)
-        self.assertIn("AllieOS 0.1.0 (Rainbow Dress) on Ubuntu 26.04 LTS with KDE Plasma", script)
+        self.assertIn("a pathology and laboratory workstation", script)
+        self.assertIn("offline-capable archive", script)
         self.assertIn("source /etc/os-release", script)
-        self.assertNotIn("> /etc/os-release", script)
+        self.assertIn('NAME="AllieOS"', script)
+        self.assertIn("Theme=allieos", script)
+
+        builder = (ROOT / "scripts" / "build-image.sh").read_text(encoding="utf-8")
+        self.assertIn("s/Kubuntu/AllieOS/g", builder)
 
 
 if __name__ == "__main__":
