@@ -2,7 +2,7 @@
 
 The first AllieOS release is **0.1.0 — Rainbow Dress**.
 
-AllieOS is a pathology and laboratory workstation based on [Kubuntu 26.04.1 LTS](https://cdimage.ubuntu.com/kubuntu/releases/26.04/release/) for amd64. Kubuntu supplies Ubuntu 26.04 LTS, KDE Plasma, the live installer and the boot environment. AllieOS adds six professional profiles, a local pathology workflow and microscopy tools.
+AllieOS is an amd64 pathology and laboratory workstation built on Ubuntu 26.04 LTS with KDE Plasma, a live installer and a boot environment. It adds six professional profiles, a local pathology workflow and microscopy tools.
 
 > **Clinical safety:** AllieOS is not a medical device and is not validated for diagnosis. Applications must be independently validated before clinical use. Never use real patient data in development or demonstrations.
 
@@ -22,7 +22,7 @@ The ISO recipe preinstalls all six profiles. The pathology profile builds [Micro
 
 ### Install on an existing Ubuntu 26.04 LTS amd64 system
 
-Use a reviewed checkout with Ubuntu's Universe repository enabled. The installer offers to install `kubuntu-desktop` if Plasma is absent. Choose Plasma at login. The profile command runs APT and registered installers as root. Internet access is required for initial setup.
+Use a reviewed checkout with Ubuntu's Universe repository enabled. The installer offers to install the KDE Plasma desktop if it is absent. Choose Plasma at login. The profile command runs APT and registered installers as root. Internet access is required for initial setup.
 
 ```bash
 sudo apt-get update
@@ -33,9 +33,9 @@ sudo systemctl start allie-orthanc
 
 Use Ubuntu's update tools for system packages. The pinned Micro-Manager build and Orthanc image have separate update procedures. Existing Arch installations require a fresh install on a separate disk or VM. Back up data before replacing any installation.
 
-## Single-script build from a Kubuntu live USB
+## Single-script AllieOS build
 
-Copy only [AllieOS-Build.sh](AllieOS-Build.sh) to a separate writable drive with at least 100 GiB free. Use ext4 or exFAT. Boot **Try Kubuntu** (amd64, 26.04 or 24.04), connect to the internet and open a terminal in the folder containing the script.
+Copy only [AllieOS-Build.sh](AllieOS-Build.sh) to a separate writable drive with at least 100 GiB free. Use ext4 or exFAT. Boot an amd64 Ubuntu desktop live USB (26.04 or 24.04), connect to the internet and open a terminal in the folder containing the script.
 
 ```bash
 bash AllieOS-Build.sh
@@ -43,7 +43,7 @@ bash AllieOS-Build.sh
 
 The builder requests sudo, installs tools in the live session and creates an 80 GiB temporary ext4 filesystem inside a file. It does not partition drives. Leave the terminal open and the computer plugged in. A new dated AllieOS folder contains the build log, source snapshot and, on success, the ISO, package inventory, SBOMs and checksums. The temporary file is removed after unmounting. Each retry starts a fresh build. Use a trusted drive and disconnect unrelated storage. Privileged third-party builds run on the live host in a chroot, which is not a security sandbox.
 
-Place `kubuntu-26.04.1-desktop-amd64.iso` beside the script to reuse a verified download. To regenerate the script from a development checkout, run `python3 scripts/bundle-live.py`. The regenerated script is saved under `build/`. Copy it to the repository root before publishing a new version. The bundle excludes the generated script itself. Check the package without root using `bash build/AllieOS-Build.sh --verify`.
+Place the verified `allieos-base-26.04.1-amd64.iso` beside the script to reuse a download. To regenerate the script from a development checkout, run `python3 scripts/bundle-live.py`. The regenerated script is saved under `build/`. Copy it to the repository root before publishing a new version. The bundle excludes the generated script itself. Check the package without root using `bash build/AllieOS-Build.sh --verify`.
 
 ## Build the image
 
@@ -56,7 +56,7 @@ bash scripts/validate-packages.sh
 sudo bash scripts/build-image.sh
 ```
 
-The builder verifies the pinned Kubuntu ISO, extracts its live filesystem, installs all profiles and external components, and repacks it with the original boot layout. APT resolves current versions at build time. The base ISO and working directories remain under `build/`. The image retains Kubuntu's boot and desktop defaults. AllieOS installs a wallpaper under `/usr/share/backgrounds/allieos` and writes `/etc/allieos-release`.
+The builder verifies the pinned AllieOS base desktop image, extracts its live filesystem, installs all profiles and external components, and repacks it with the boot layout. APT resolves current versions at build time. The base ISO and working directories remain under `build/`. AllieOS installs its wallpaper under `/usr/share/backgrounds/allieos` and writes `/etc/allieos-release`.
 
 Find the ISO in `build/live/` and the dpkg inventory, SPDX and CycloneDX SBOMs, and checksums in `build/release/`. Test the live Plasma session, install to a blank virtual disk without networking, then reboot offline. Verify `alliectl list`, both application launchers and the archive service.
 

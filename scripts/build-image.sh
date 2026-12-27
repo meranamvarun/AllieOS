@@ -9,12 +9,12 @@ for program in curl xorriso unsquashfs mksquashfs python3 unshare; do
   command -v "$program" >/dev/null || { echo "Missing $program" >&2; exit 2; }
 done
 
-source scripts/kubuntu-base.sh
+source scripts/allieos-base.sh
 mkdir -p build/live build/release
-fetch_kubuntu build
-work=$(mktemp -d "$PWD/build/kubuntu.XXXXXXXX")
+fetch_base_iso build
+work=$(mktemp -d "$PWD/build/allieos.XXXXXXXX")
 root=$work/root
-echo "Extracting Kubuntu into $work"
+echo "Preparing the AllieOS base image in $work"
 xorriso -osirrox on -indev "build/$base" \
   -extract /casper/filesystem.squashfs "$work/base.squashfs" \
   -extract /md5sum.txt "$work/original.md5"

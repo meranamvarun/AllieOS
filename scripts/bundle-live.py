@@ -1,4 +1,4 @@
-"""Package the current checkout as a single portable Kubuntu builder."""
+"""Package the current checkout as a single portable AllieOS builder."""
 
 import base64
 import gzip
@@ -15,7 +15,8 @@ def bundle():
     tracked = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT)
     names = set(tracked.decode().strip("\0").split("\0"))
     names.discard("AllieOS-Build.sh")
-    names.update({"scripts/kubuntu-base.sh", "scripts/live-build.sh.in", "scripts/bundle-live.py"})
+    names = {name for name in names if (ROOT / name).is_file()}
+    names.update({"scripts/allieos-base.sh", "scripts/live-build.sh.in", "scripts/bundle-live.py"})
     buffer = io.BytesIO()
     with tarfile.open(fileobj=buffer, mode="w") as archive:
         for name in sorted(names):

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# AllieOS 0.1.0 - Kubuntu live USB builder. Run with bash, no Git checkout needed.
+# AllieOS 0.1.0 live USB builder. Run with bash, no Git checkout needed.
 set -Eeuo pipefail
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C
 self=$(realpath -- "$0")
@@ -13,7 +13,7 @@ fail() { echo "AllieOS: $*" >&2; exit 1; }
 case ${1:-} in
   --help|-h)
     echo "bash $self [mounted-output-directory]"
-    echo "Defaults to the script's directory. Requires a live Kubuntu session and 100 GiB free."
+    echo "Defaults to the script's directory. Requires an Ubuntu desktop live session and 100 GiB free."
     echo "Use --verify to check the embedded source without building."
     exit 0 ;;
   --verify)
@@ -23,11 +23,11 @@ case ${1:-} in
     exit 0 ;;
 esac
 (( $# <= 1 )) || fail "Pass one destination directory, quoted if it contains spaces."
-[[ $(uname -sm) == "Linux x86_64" ]] || fail "Boot the amd64 Kubuntu USB first."
+[[ $(uname -sm) == "Linux x86_64" ]] || fail "Boot the amd64 Ubuntu live USB first."
 source /etc/os-release
 [[ $ID == ubuntu && ( $VERSION_ID == 26.04 || $VERSION_ID == 24.04 ) ]] ||
-  fail "Use a Kubuntu 26.04 or 24.04 live USB."
-[[ -e /cdrom/casper/filesystem.squashfs || -d /run/casper ]] || grep -Eq 'boot=casper|/casper/vmlinuz' /proc/cmdline || fail "Choose Try Kubuntu from the live USB."
+  fail "Use an Ubuntu 26.04 or 24.04 desktop live USB."
+[[ -e /cdrom/casper/filesystem.squashfs || -d /run/casper ]] || grep -Eq 'boot=casper|/casper/vmlinuz' /proc/cmdline || fail "Boot the Ubuntu desktop live environment."
 dest=$(realpath -e -- "${1:-$(dirname "$self")}")
 [[ -d $dest ]] || fail "Choose an existing directory on the build drive."
 fs=$(findmnt -n -o FSTYPE -T "$dest")
@@ -109,8 +109,8 @@ tar -xzf "$out/source.tar.gz" --no-same-owner
 stage="repository tests"
 python3 -m unittest discover -s tests -v
 for script in scripts/*.sh; do bash -n "$script"; done
-stage="Kubuntu ISO"
-source scripts/kubuntu-base.sh
+stage="AllieOS base image"
+source scripts/allieos-base.sh
 mkdir -p build
 for local_iso in "$dest/$base" "$(dirname "$self")/$base"; do
   if [[ -f $local_iso ]] && printf '%s  %s\n' "$sha" "$local_iso" | sha256sum -c -; then

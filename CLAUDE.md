@@ -7,7 +7,7 @@ dependencies must be present in the image and usable offline after installation,
 not left as a bring-your-own-service exercise. The intended packaging philosophy
 is the "Kali Linux of pathology."
 
-AllieOS is an Kubuntu 26.04 LTS-based pathology and laboratory workstation. Treat the product direction as a complete, prebundled specialist distribution—similar in packaging philosophy to Kali Linux, but for pathology, microscopy, laboratory work, biomedical engineering, and related education and research workflows.
+AllieOS is a complete, prebundled pathology and laboratory workstation based on Ubuntu 26.04 LTS. It serves pathology, microscopy, laboratory work, biomedical engineering, education, and research workflows.
 
 AllieOS is not a medical device and is not validated for diagnosis. Do not claim that bundled software is suitable for regulated clinical use. Never add real patient data to source, tests, examples, logs, or images.
 
@@ -28,7 +28,7 @@ AllieOS is not a medical device and is not validated for diagnosis. Do not claim
 - `allieos/profiles.py`: profile loading, validation, and deterministic resolution.
 - `allieos/cli.py`: `alliectl` commands and registered external-component installers.
 - `allieos/release.py`: SPDX, CycloneDX, and checksum generation.
-- `scripts/build-image.sh`: Kubuntu ISO builder. It generates a package list containing every profile package and runs the Micro-Manager build hook.
+- `scripts/build-image.sh`: AllieOS image builder. It generates a package list containing every profile package and runs the Micro-Manager build hook.
 - `scripts/install-micromanager.sh`: pinned, idempotent Micro-Manager source installer and desktop integration.
 - `scripts/install-pathology-platform.sh`: local workflow service, desktop launcher, user service, and Orthanc safety configuration.
 - `allieos/pathology/`: patient, case, specimen, slide, report, lookup, and audit workflow.
@@ -67,4 +67,4 @@ The image is written below `build/live/`; release metadata is written below `bui
 
 ## Verification expectations
 
-Run the unit suite and `git diff --check` for every code change. Changes to the live-image recipe or source installer also require Ubuntu package and Kubuntu builder CI validation. A successful Windows unit run does not prove that the Linux ISO or Micro-Manager source build succeeds.
+Run the unit suite and `git diff --check` for every code change. Changes to the live-image recipe or source installer also require Ubuntu package and AllieOS builder CI validation. A successful Windows unit run does not prove that the Linux ISO or Micro-Manager source build succeeds.

@@ -30,7 +30,7 @@ The two technician audiences in the initial brief are represented by `pathology-
 
 ### M0 — Foundation (validation pending)
 
-- Kubuntu 26.04 LTS x86_64 live-image recipe.
+- AllieOS 26.04 LTS x86_64 live-image recipe.
 - Role manifest schema and `alliectl` CLI.
 - Initial package sets, branding, upstream update integration, tests, and CI.
 - Explicit clinical safety and privacy boundaries.
@@ -39,7 +39,7 @@ Exit: tests pass; manifests resolve; every package is available from configured 
 
 ### M1 — Installable developer preview
 
-- Validate the upstream Kubuntu installer with the expanded system image.
+- Validate the AllieOS installer with the expanded system image.
 - Support UEFI, full-disk encryption, recovery, locale, keyboard, and accessibility.
 - Produce reproducible versioned artifacts, SBOMs, checksums, and signed provenance.
 - Add automated QEMU boot smoke tests and a hardware compatibility matrix.
@@ -75,7 +75,7 @@ Exit: staged updates, disaster recovery, 30-day pilot, and administrator runbook
 1. Build M0 on Ubuntu and record the first QEMU boot result.
 2. Remove or replace packages that fail Ubuntu 26.04 LTS availability validation.
 3. Establish a release signing key and owner, then sign the generated checksums.
-4. Validate Kubuntu installation and evaluate unattended deployment for M1.
+4. Validate AllieOS installation and evaluate unattended deployment for M1.
 5. Recruit workflow owners and gather representative, de-identified file formats and device requirements.
 6. Define release signing, governance, trademark, and security-contact ownership.
 

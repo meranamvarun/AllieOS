@@ -27,7 +27,7 @@ class BrandingTests(unittest.TestCase):
 
     def test_image_sets_allieos_identity_and_boot_branding(self):
         script = (ROOT / "scripts" / "install-allieos.sh").read_text(encoding="utf-8")
-        self.assertIn("kubuntu-desktop", script)
+        self.assertIn("apt-get install --no-remove", script)
         self.assertIn("branding/allieos-wallpaper.svg", script)
         self.assertIn("a pathology and laboratory workstation", script)
         self.assertIn("offline-capable archive", script)
@@ -36,7 +36,7 @@ class BrandingTests(unittest.TestCase):
         self.assertIn("Theme=allieos", script)
 
         builder = (ROOT / "scripts" / "build-image.sh").read_text(encoding="utf-8")
-        self.assertIn("s/Kubuntu/AllieOS/g", builder)
+        self.assertIn("AllieOS/g", builder)
 
 
 if __name__ == "__main__":

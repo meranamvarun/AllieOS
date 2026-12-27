@@ -1,6 +1,6 @@
 # Micro-Manager provenance and lifecycle
 
-Micro-Manager is preinstalled in the AllieOS live ISO and is installed by the optional `pathology-lab` profile on an existing Kubuntu 26.04 LTS system. Upstream does not publish a Linux binary, so AllieOS builds it from source inside the live-image chroot.
+Micro-Manager is preinstalled in the AllieOS live ISO and is installed by the optional `pathology-lab` profile on an existing Ubuntu 26.04 LTS system. Upstream does not publish a Linux binary, so AllieOS builds it from source inside the live-image chroot.
 
 | Field | Value |
 | --- | --- |

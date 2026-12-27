@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs inside the extracted Kubuntu filesystem in a private mount namespace.
+# Runs inside the extracted AllieOS base filesystem in a private mount namespace.
 set -euo pipefail
 cd /run/allieos
 export DEBIAN_FRONTEND=noninteractive
