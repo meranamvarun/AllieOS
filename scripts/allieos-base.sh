@@ -14,3 +14,54 @@ fetch_base_iso() {
   printf '%s  %s\n' "$sha" "$file.part" | sha256sum -c -
   mv "$file.part" "$file"
 }
+
+select_build_input() {
+  mode=clean
+  if [[ -z ${ALLIEOS_BASELINE_ISO:-} && -z ${ALLIEOS_BASELINE_SHA256:-} ]]; then
+    fetch_base_iso build
+    input="build/$base"
+    input_sha=$sha
+    return
+  fi
+  if [[ ! -f ${ALLIEOS_BASELINE_ISO:-} || ! ${ALLIEOS_BASELINE_SHA256:-} =~ ^[[:xdigit:]]{64}$ ]]; then
+    echo "Incremental builds require a trusted AllieOS ISO and its SHA-256." >&2
+    return 2
+  fi
+  input=$(realpath -e -- "$ALLIEOS_BASELINE_ISO")
+  input_sha=${ALLIEOS_BASELINE_SHA256,,}
+  # Hash via stdin so even unusual filenames cannot alter the checksum record.
+  local actual
+  actual=$(sha256sum < "$input") || return 2
+  if [[ ${actual:0:64} != "$input_sha" ]]; then
+    echo "Baseline SHA-256 mismatch." >&2
+    return 2
+  fi
+  mode=incremental
+}
+
+check_baseline_root() {
+  local tree=$1 expected=$2 actual
+  local os_release="$tree/etc/os-release"
+  if [[ -L $os_release ]]; then os_release="$tree/usr/lib/os-release"; fi
+  if ! grep -q '^AllieOS 0\.1\.0 ' "$tree/etc/allieos-release" ||
+     ! grep -Eq '^VERSION_ID="?26\.04"?$' "$os_release" ||
+     [[ ! -x $tree/usr/local/bin/alliectl ]]; then
+    echo "Expected an AllieOS 0.1.0 Ubuntu 26.04 live filesystem." >&2
+    return 2
+  fi
+  # Releases before edition support were Complete only.
+  if [[ -f $tree/etc/allieos-edition ]]; then
+    actual=$(<"$tree/etc/allieos-edition")
+  elif [[ ( -L $tree/usr/local/bin/micromanager || -x $tree/usr/local/bin/micromanager ) &&
+          -x $tree/usr/local/bin/allie-pathology &&
+          -x $tree/usr/bin/kicad ]]; then
+    actual=complete
+  else
+    echo "Cannot identify baseline edition. Use a clean build." >&2
+    return 2
+  fi
+  if [[ $actual != "$expected" ]]; then
+    echo "Baseline edition differs from $expected. Use a clean build." >&2
+    return 2
+  fi
+}

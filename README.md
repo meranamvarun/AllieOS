@@ -80,6 +80,47 @@ bash scripts/validate-packages.sh
 sudo bash scripts/build-image.sh
 ```
 
+### Remote builds from Windows
+
+Use a disposable Ubuntu Server 26.04 amd64 VM with internet access. Plan for at least 100 GiB free in the guest and space on Windows for the download. Forward only host loopback port 2222 to guest SSH port 22. The defaults assume an `alliebuilder` account with SSH key authentication and noninteractive sudo. This account can run arbitrary code as root. Use a dedicated VM without personal files or shared host directories. Keep private keys on Windows. Verify the SSH host key against the VM console before trusting it.
+
+Install the dependencies once inside the VM, with Ubuntu Universe enabled.
+
+```bash
+sudo apt-get update
+sudo apt-get install ca-certificates curl xorriso squashfs-tools python3 util-linux
+ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
+```
+
+From the Windows repository root, check the host key on first connection and run a clean Complete build.
+
+```powershell
+ssh -p 2222 alliebuilder@127.0.0.1 'sudo -n true'
+.\scripts\remote-build.ps1
+```
+
+Override `-HostName`, `-Port`, `-UserName`, `-IdentityFile`, `-KnownHostsFile` or `-Edition` as needed. The runner sends current source files, including eligible untracked files in the source directories. Review these before running. The VM caches the pinned Kubuntu ISO under `~/allieos-build/cache/`. Supply `-BaseIso <path>` to seed it from a local Kubuntu download. The remote build removes its temporary filesystem after exit. Each run retains a separate VM workspace under `~/allieos-build/work-*/` for recovery. Remove old workspaces after verifying your downloads to reclaim space. Keep the cache.
+
+### Incremental development builds
+
+Use a trusted AllieOS 0.1.0 ISO from the same edition. Set `$trustedSha256` to its 64-character digest from a trusted prior build record. A hash computed from an unknown file cannot establish its origin. The builder executes the supplied filesystem as root.
+
+```powershell
+.\scripts\remote-build.ps1 -BaselineIso .\allieos-rainbow-dress-0.1.0-amd64.iso -BaselineSha256 $trustedSha256
+```
+
+For a direct build from a Linux checkout use the same digest and an absolute ISO path.
+
+```bash
+sudo env ALLIEOS_BASELINE_ISO=/path/to/trusted.iso ALLIEOS_BASELINE_SHA256="$trusted_sha256" bash scripts/build-image.sh
+```
+
+Incremental builds skip the Kubuntu download. The VM caches the baseline by digest and checks it again before extraction. The builder checks AllieOS identity and edition, refreshes APT, reapplies the current profile and installers, then recompresses and verifies the whole image. A legacy image without an edition marker must contain Micro-Manager, the pathology launcher and KiCad to qualify as Complete. Unexpected input stops the build. Package downloads and internet access may still be required. Previously installed files and packages can remain. Use a clean build for removals, edition changes and releases.
+
+The runner verifies the ISO, package inventory, both SBOMs and `build-info.txt` against `SHA256SUMS` under `build/remote/<run-id>/`. The build record includes the edition, mode and input digest. Incremental outputs end in `-incremental.iso`. Keep a separate copy of the baseline outside the output directory.
+
+### Validate the result
+
 Follow [ISO verification and offline QEMU checks](docs/ISO_VALIDATION.md) before publishing. The builder verifies the pinned AllieOS base desktop image, extracts its live filesystem, installs all profiles and external components, and repacks it with the boot layout. APT resolves current versions at build time. The base ISO and working directories remain under `build/`. AllieOS installs its wallpaper under `/usr/share/backgrounds/allieos` and writes `/etc/allieos-release`.
 
 Find the ISO in `build/live/` and the dpkg inventory, SPDX and CycloneDX SBOMs, and checksums in `build/release/`. Test the live Plasma session, install to a blank virtual disk without networking, then reboot offline. Verify `alliectl list`, both application launchers and the archive service.

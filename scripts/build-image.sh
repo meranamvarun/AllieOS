@@ -14,15 +14,29 @@ export ALLIEOS_EDITION=$edition
 
 source scripts/allieos-base.sh
 mkdir -p build/live build/release
-fetch_base_iso build
+select_build_input
+image=build/live/allieos-rainbow-dress-0.1.0-amd64.iso
+if [[ $edition != complete ]]; then image=${image%.iso}-$edition.iso; fi
+if [[ $mode == incremental ]]; then
+  image=${image%.iso}-incremental.iso
+  if [[ $input -ef $image ]]; then
+    echo "Copy the baseline outside the output path before rebuilding." >&2
+    exit 2
+  fi
+fi
 work=$(mktemp -d "$PWD/build/allieos.XXXXXXXX")
+if [[ ${ALLIEOS_CLEAN_WORK:-0} == 1 ]]; then
+  # The provisioning mounts exist only inside unshare's private namespace.
+  trap 'rm -rf --one-file-system -- "$work"' EXIT
+fi
 root=$work/root
 echo "Preparing the AllieOS base image in $work"
-xorriso -osirrox on -indev "build/$base" \
+xorriso -osirrox on -indev "$input" \
   -extract /casper/filesystem.squashfs "$work/base.squashfs" \
   -extract /md5sum.txt "$work/original.md5"
 unsquashfs -no-progress -d "$root" "$work/base.squashfs"
 rm "$work/base.squashfs"
+if [[ $mode == incremental ]]; then check_baseline_root "$root" "$edition"; fi
 # Namespace teardown releases all mounts even if a component build fails.
 unshare --mount --propagation private bash -eu -s -- "$root" <<'PROVISION'
 root=$1
@@ -74,17 +88,15 @@ fi
 mkdir "$work/casper"
 echo "Compressing AllieOS filesystem"
 mksquashfs "$root" "$work/casper/filesystem.squashfs" -noappend -no-progress -processors 2 -comp xz
-image=build/live/allieos-rainbow-dress-0.1.0-amd64.iso
-if [[ $edition != complete ]]; then image=${image%.iso}-$edition.iso; fi
 output=$work/$(basename "$image")
 boot_args=()
 checks=(./casper/filesystem.squashfs)
 for cfg in /boot/grub/grub.cfg /EFI/BOOT/grub.cfg /EFI/BOOT/GRUB.CFG; do
   extracted="$work$cfg"
   mkdir -p "$(dirname "$extracted")"
-  if xorriso -osirrox on -indev "build/$base" -extract "$cfg" "$extracted" >/dev/null 2>&1; then
+  if xorriso -osirrox on -indev "$input" -extract "$cfg" "$extracted" >/dev/null 2>&1; then
     sed -i 's/Kubuntu/AllieOS/g' "$extracted"
-    if [[ $cfg == /boot/grub/grub.cfg ]]; then
+    if [[ $cfg == /boot/grub/grub.cfg ]] && ! grep -q ALLIEOS_GRUB_READY "$extracted"; then
       # A positive firmware smoke signal without depending on a graphical console.
       cat > "$extracted.header" <<'GRUB'
 if serial --unit=0 --speed=115200; then
@@ -109,7 +121,7 @@ done
   awk '$2 !~ /^\.?\/(casper\/filesystem\.squashfs|boot\/grub\/grub\.cfg|EFI\/BOOT\/(grub\.cfg|GRUB\.CFG)|boot\/grub\/i386-pc\/eltorito\.img)$/' original.md5
   md5sum "${checks[@]}"
 ) > "$work/md5sum.txt"
-xorriso -indev "build/$base" -outdev "$output" \
+xorriso -indev "$input" -outdev "$output" \
   -volid ALLIEOS_0_1_0 -compliance iso_9660_level=3 -map "$work/casper/filesystem.squashfs" /casper/filesystem.squashfs \
   -map "$work/md5sum.txt" /md5sum.txt "${boot_args[@]}" -boot_image any replay -commit -end
 echo "Checking ISO boot records and embedded filesystem"
@@ -120,8 +132,9 @@ xorriso -abort_on FAILURE -return_with FAILURE 32 -indev "$output" \
   -compare "$work/casper/filesystem.squashfs" /casper/filesystem.squashfs
 TMPDIR="$work" bash scripts/verify-iso.sh "$output"
 cp "$work/dpkg.tsv" build/release/dpkg.tsv
+printf 'mode=%s\nedition=%s\ninput_sha256=%s\n' "$mode" "$edition" "$input_sha" > build/release/build-info.txt
 python3 -m allieos.cli --profile-dir config/profiles release-metadata \
   --edition "$edition" --output-dir build/release --dpkg-inventory build/release/dpkg.tsv \
-  --artifact "$output" --artifact build/release/dpkg.tsv
+  --artifact "$output" --artifact build/release/dpkg.tsv --artifact build/release/build-info.txt
 mv "$output" "$image"
-echo "Built $image from $base"
+echo "Built $image ($mode, input SHA-256 $input_sha)"
