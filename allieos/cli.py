@@ -14,6 +14,7 @@ from typing import Sequence
 
 from . import __codename__, __version__
 from .profiles import (
+    Profile,
     ProfileError,
     default_profile_dir,
     discover_profiles,
@@ -24,6 +25,14 @@ from .release import ReleaseError, read_dpkg_inventory, write_release_metadata
 
 
 STATE_FILE = Path("/var/lib/allieos/state.json")
+EDITIONS = {
+    "core": (),
+    "laboratory": ("clinician", "pathology-lab", "technician"),
+    "research": ("scientist", "engineer"),
+    "complete": None,
+}
+DESKTOP = Profile("desktop", "AllieOS desktop", "Shared desktop tools",
+                  ("librsvg2-bin", "plymouth-theme-script", "python3-pyside6.qtwidgets"))
 COMPONENT_INSTALLERS = {
     "micro-manager": "install-micromanager.sh",
     "pathology-platform": "install-pathology-platform.sh",
@@ -40,12 +49,16 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers.add_parser("list", help="list available profiles")
     show = subparsers.add_parser("show", help="show a profile and its packages")
     show.add_argument("profile")
-    subparsers.add_parser("packages", help="list the packages required by all profiles")
+    packages = subparsers.add_parser("packages", help="list required packages")
+    components = subparsers.add_parser("components", help="list required external components")
     apply = subparsers.add_parser("apply", help="install one or more profiles")
     apply.add_argument("profiles", nargs="+")
+    apply.add_argument("--yes", action="store_true", help="confirm APT installation without a terminal")
     apply.add_argument("--dry-run", action="store_true", help="print the APT command without changing the system")
     subparsers.add_parser("status", help="show previously applied profiles")
     release = subparsers.add_parser("release-metadata", help="write SBOMs and SHA-256 checksums")
+    for command in (packages, components, release):
+        command.add_argument("--edition", choices=EDITIONS, help="include shared desktop and selected roles")
     release.add_argument("--output-dir", type=Path, default=Path("release"))
     release.add_argument("--artifact", action="append", type=Path, default=[], help="artifact to include in SHA256SUMS")
     release.add_argument("--source-date-epoch", type=int, help="fixed timestamp for reproducible output")
@@ -93,9 +106,11 @@ def _component_installer(component: str) -> Path:
 
 
 def _apply(
-    names: Sequence[str], packages: Sequence[str], components: Sequence[str], dry_run: bool
+    names: Sequence[str], packages: Sequence[str], components: Sequence[str], dry_run: bool, assume_yes: bool = False
 ) -> int:
     command = ["apt-get", "install", "--no-remove", "--", *packages]
+    if assume_yes:
+        command.insert(2, "-y")
     if dry_run:
         print(" ".join(command))
         for component in components:
@@ -129,8 +144,17 @@ def main(argv: Sequence[str] | None = None) -> int:
                 print("\nExternal components:")
                 print("\n".join(f"  {component}" for component in profile.components))
             return 0
-        if args.command == "packages":
-            print("\n".join(resolve_packages(list(profiles.values()))))
+        if args.command in {"packages", "components", "release-metadata"}:
+            selected = list(profiles.values())
+            if args.edition:
+                roles = EDITIONS[args.edition]
+                if roles is not None:
+                    selected = _select(roles, profiles)
+                selected.append(DESKTOP)
+        if args.command in {"packages", "components"}:
+            resolve = resolve_packages if args.command == "packages" else resolve_components
+            for item in resolve(selected):
+                print(item)
             return 0
         if args.command == "apply":
             selected = _select(args.profiles, profiles)
@@ -139,11 +163,12 @@ def main(argv: Sequence[str] | None = None) -> int:
                 resolve_packages(selected),
                 resolve_components(selected),
                 args.dry_run,
+                args.yes,
             )
         if args.command == "release-metadata":
             package_inventory = read_dpkg_inventory(args.dpkg_inventory) if args.dpkg_inventory else None
             paths = write_release_metadata(
-                profiles.values(),
+                selected,
                 args.output_dir,
                 args.artifact,
                 args.source_date_epoch,

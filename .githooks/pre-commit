@@ -1,0 +1,13 @@
+#!/bin/sh
+# Optional index-only guide check, adapted from her2_pathology.
+set -eu
+if git diff --cached --quiet -- CLAUDE.md AGENTS.md harness/PLAYBOOK.md; then
+    exit 0
+fi
+if [ -n "${ALLIEOS_PYTHON:-}" ]; then
+    exec "$ALLIEOS_PYTHON" -B harness/harness.py check --staged
+fi
+if command -v cmd.exe >/dev/null 2>&1; then
+    exec harness/run.cmd check --staged
+fi
+exec python3 -B harness/harness.py check --staged

@@ -245,6 +245,12 @@ class PathologyStore:
             ),
         )
 
+    @staticmethod
+    def _require_active_doctor(connection: sqlite3.Connection, doctor_id: str) -> None:
+        doctor = connection.execute("SELECT active FROM doctors WHERE id = ?", (doctor_id,)).fetchone()
+        if not doctor or not doctor["active"]:
+            raise PathologyError("an active doctor identity is required")
+
     def create_patient(
         self,
         mrn: str,
@@ -292,6 +298,16 @@ class PathologyStore:
             )
             self._audit(connection, actor, "doctor.created", "doctor", doctor_id)
         return doctor_id
+
+    def intake_options(self) -> tuple[list[sqlite3.Row], list[sqlite3.Row]]:
+        with self.connect() as connection:
+            doctors = connection.execute(
+                "SELECT id, display_name FROM doctors WHERE active = 1 ORDER BY display_name"
+            ).fetchall()
+            patients = connection.execute(
+                "SELECT id, display_name, mrn FROM patients ORDER BY created_at DESC LIMIT 100"
+            ).fetchall()
+        return doctors, patients
 
     def create_case(
         self,
@@ -400,6 +416,22 @@ class PathologyStore:
             self._audit(connection, actor, "slide.linked", "slide", slide_id)
         return slide_id
 
+    def _report_for_update(
+        self, connection: sqlite3.Connection, case_id: str, doctor_id: str, expected_version: int
+    ) -> sqlite3.Row | None:
+        if type(expected_version) is not int or expected_version < 0:
+            raise PathologyError("expected_version must be a nonnegative integer")
+        connection.execute("BEGIN IMMEDIATE")
+        self._require_active_doctor(connection, doctor_id)
+        case = connection.execute("SELECT assigned_doctor_id FROM cases WHERE id = ?", (case_id,)).fetchone()
+        if not case or case["assigned_doctor_id"] != doctor_id:
+            raise PathologyError("report changes require the assigned doctor")
+        report = connection.execute("SELECT * FROM reports WHERE case_id = ?", (case_id,)).fetchone()
+        actual = report["current_version"] if report else 0
+        if expected_version != actual:
+            raise PathologyError(f"stale report version: expected {expected_version}, current version is {actual}")
+        return report
+
     def save_report_draft(
         self,
         case_id: str,
@@ -408,11 +440,12 @@ class PathologyStore:
         *,
         microscopic_description: str = "",
         comment: str = "",
+        expected_version: int,
         actor: str,
     ) -> tuple[str, int]:
         timestamp = _now()
         with self.connect() as connection:
-            report = connection.execute("SELECT * FROM reports WHERE case_id = ?", (case_id,)).fetchone()
+            report = self._report_for_update(connection, case_id, author_id, expected_version)
             if report and report["status"] in {"signed", "amended"}:
                 raise PathologyError("finalized reports cannot be overwritten; create an amendment")
             if report:
@@ -460,10 +493,10 @@ class PathologyStore:
             )
         return report_id, version
 
-    def sign_report(self, case_id: str, doctor_id: str, *, actor: str) -> int:
+    def sign_report(self, case_id: str, doctor_id: str, *, expected_version: int, actor: str) -> int:
         timestamp = _now()
         with self.connect() as connection:
-            report = connection.execute("SELECT * FROM reports WHERE case_id = ?", (case_id,)).fetchone()
+            report = self._report_for_update(connection, case_id, doctor_id, expected_version)
             if not report or report["current_version"] == 0:
                 raise PathologyError("a draft report is required before sign-out")
             if report["status"] != "draft":
@@ -518,11 +551,12 @@ class PathologyStore:
         *,
         microscopic_description: str = "",
         comment: str = "",
+        expected_version: int,
         actor: str,
     ) -> int:
         timestamp = _now()
         with self.connect() as connection:
-            report = connection.execute("SELECT * FROM reports WHERE case_id = ?", (case_id,)).fetchone()
+            report = self._report_for_update(connection, case_id, author_id, expected_version)
             if not report or report["status"] not in {"signed", "amended"}:
                 raise PathologyError("only a signed report can be amended")
             version = report["current_version"] + 1

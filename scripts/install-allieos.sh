@@ -9,7 +9,7 @@ source /etc/os-release
 if [[ ! -x /usr/bin/plasmashell ]]; then
   apt-get install --no-remove kubuntu-desktop
 fi
-apt-get install -y --no-install-recommends plymouth-theme-script librsvg2-bin
+apt-get install -y --no-install-recommends plymouth-theme-script librsvg2-bin python3-pyside6.qtwidgets
 target="/opt/allieos"
 install -d "$target" "/usr/local/bin" "/usr/libexec/allieos" \
   "/usr/share/allieos/profiles" "/usr/share/backgrounds/allieos" \
@@ -78,6 +78,15 @@ from allieos.cli import main
 raise SystemExit(main())
 PY
 chmod 755 "/usr/local/bin/alliectl"
+bash scripts/install-desktop.sh "$PWD"
+cat > /usr/local/bin/allie-recovery <<'PY'
+#!/usr/bin/python3
+import sys
+sys.path.insert(0, "/opt/allieos")
+from allieos.recovery import main
+raise SystemExit(main())
+PY
+chmod 755 /usr/local/bin/allie-recovery
 if command -v update-grub >/dev/null; then update-grub; fi
 if command -v update-initramfs >/dev/null && compgen -G '/boot/initrd.img-*' >/dev/null; then
   update-initramfs -u -k all

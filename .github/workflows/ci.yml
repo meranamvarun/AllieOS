@@ -15,6 +15,17 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Check Python and shell sources
+        run: |
+          python -m pip install ruff mypy
+          ruff check --select E9,F63,F7,F82 allieos scripts tests harness
+          mypy --ignore-missing-imports --follow-imports=silent allieos/recovery.py allieos/pathology/access.py
+          shellcheck --severity=error scripts/*.sh
+      - name: Developer harness
+        run: |
+          python harness/harness.py check
+          python -m unittest discover -s harness/tests -v
+          sh -n .githooks/pre-commit
       - name: Unit tests
         run: python -m unittest discover -s tests -v
       - name: CLI smoke test
@@ -24,6 +35,8 @@ jobs:
           for script in scripts/*.sh; do bash -n "$script"; done
       - name: Verify standalone live USB builder
         run: |
+          python scripts/bundle-live.py --check
+          bash AllieOS-Build.sh --verify
           python scripts/bundle-live.py
           bash -n build/AllieOS-Build.sh
           bash build/AllieOS-Build.sh --verify

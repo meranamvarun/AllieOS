@@ -112,6 +112,19 @@ class CliTests(unittest.TestCase):
         )
         state.assert_called_once()
 
+    def test_image_editions(self):
+        for name in ("core", "laboratory", "research", "complete"):
+            code, output, error = self.run_cli("packages", "--edition", name)
+            self.assertEqual((code, error), (0, ""))
+            packages = output.splitlines()
+            self.assertIn("python3-pyside6.qtwidgets", packages)
+            self.assertEqual("kicad" in packages, name in ("research", "complete"))
+            self.assertEqual("openslide-tools" in packages, name in ("laboratory", "complete"))
+            code, output, error = self.run_cli("components", "--edition", name)
+            self.assertEqual((code, error), (0, ""))
+            self.assertEqual(output.splitlines(), ["micro-manager", "pathology-platform"]
+                             if name in ("laboratory", "complete") else [])
+
     def test_unknown_profile(self):
         code, _, error = self.run_cli("show", "unknown")
         self.assertEqual(code, 2)

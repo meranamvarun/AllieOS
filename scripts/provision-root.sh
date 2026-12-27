@@ -15,16 +15,24 @@ deb http://security.ubuntu.com/ubuntu resolute-security main restricted universe
 EOF
 apt_options=(-o Acquire::Retries=4 -o APT::Update::Error-Mode=any -o Dir::Etc::sourcelist=/run/ubuntu.list -o Dir::Etc::sourceparts=-)
 apt-get "${apt_options[@]}" update
-packages=$(python3 -m allieos.cli --profile-dir config/profiles packages)
+edition=${ALLIEOS_EDITION:-complete}
+packages=$(python3 -m allieos.cli --profile-dir config/profiles packages --edition "$edition")
+components=$(python3 -m allieos.cli --profile-dir config/profiles components --edition "$edition")
 mapfile -t targets <<< "$packages"
 apt-get "${apt_options[@]}" --simulate install --no-remove -- "${targets[@]}"
 apt-get "${apt_options[@]}" install -y --no-remove -- "${targets[@]}"
 bash scripts/install-allieos.sh
-/usr/libexec/allieos/install-micromanager.sh
-/usr/libexec/allieos/install-pathology-platform.sh
+printf '%s\n' "$edition" > /etc/allieos-edition
+for component in $components; do
+  case "$component" in
+    micro-manager) /usr/libexec/allieos/install-micromanager.sh; test -x /usr/local/bin/micromanager ;;
+    pathology-platform) /usr/libexec/allieos/install-pathology-platform.sh; test -x /usr/local/bin/allie-pathology ;;
+    *) echo "Unknown component: $component" >&2; exit 1 ;;
+  esac
+done
 apt-get clean
-test -x /usr/local/bin/micromanager
-test -x /usr/local/bin/allie-pathology
+test -x /usr/local/bin/allieos-welcome
+/usr/bin/python3 -c 'from PySide6 import QtWidgets'
 /usr/local/bin/alliectl list
 dpkg-query -W -f='${db:Status-Status}\t${Package}\t${Version}\t${Architecture}\n' |
   awk -F '\t' '$1 == "installed" && ($4 == "amd64" || $4 == "all") {print $2 "\t" $3 "\t" $4}' |

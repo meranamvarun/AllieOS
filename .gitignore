@@ -8,3 +8,7 @@ dist/
 *.iso
 *.img
 *.log
+
+# Local developer feedback only
+/harness/sessions/
+/harness/.state/

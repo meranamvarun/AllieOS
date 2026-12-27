@@ -8,6 +8,9 @@ cd "$(dirname "$0")/.."
 for program in curl xorriso unsquashfs mksquashfs python3 unshare; do
   command -v "$program" >/dev/null || { echo "Missing $program" >&2; exit 2; }
 done
+edition=${ALLIEOS_EDITION:-complete}
+case $edition in complete|core|laboratory|research) ;; *) echo "Invalid ALLIEOS_EDITION: $edition" >&2; exit 2 ;; esac
+export ALLIEOS_EDITION=$edition
 
 source scripts/allieos-base.sh
 mkdir -p build/live build/release
@@ -62,29 +65,52 @@ PROVISION
 
 chroot "$root" /usr/bin/dpkg-query -W -f='${db:Status-Status}\t${Package}\t${Version}\t${Architecture}\n' |
   awk -F '\t' '$1 == "installed" && ($4 == "amd64" || $4 == "all") {print $2 "\t" $3 "\t" $4}' |
-  sort > build/release/dpkg.tsv
+  LC_ALL=C sort > "$work/dpkg.tsv"
 
+# Optionally enforce a reviewed, exact installed inventory for a repeat build.
+if [[ -n ${ALLIEOS_EXPECTED_INVENTORY:-} ]]; then
+  diff -u -- "$ALLIEOS_EXPECTED_INVENTORY" "$work/dpkg.tsv"
+fi
 mkdir "$work/casper"
 echo "Compressing AllieOS filesystem"
 mksquashfs "$root" "$work/casper/filesystem.squashfs" -noappend -no-progress -processors 2 -comp xz
-(
-  cd "$work"
-  # The BIOS boot image is patched when the boot layout is replayed.
-  sed -E '\|[ /]casper/filesystem\.squashfs$|d; \|/boot/grub/i386-pc/eltorito\.img$|d' original.md5
-  md5sum ./casper/filesystem.squashfs
-) > "$work/md5sum.txt"
 image=build/live/allieos-rainbow-dress-0.1.0-amd64.iso
+if [[ $edition != complete ]]; then image=${image%.iso}-$edition.iso; fi
 output=$work/$(basename "$image")
 boot_args=()
+checks=(./casper/filesystem.squashfs)
 for cfg in /boot/grub/grub.cfg /EFI/BOOT/grub.cfg /EFI/BOOT/GRUB.CFG; do
-  extracted="$work/$(echo "$cfg" | tr '/ ' '__')"
+  extracted="$work$cfg"
+  mkdir -p "$(dirname "$extracted")"
   if xorriso -osirrox on -indev "build/$base" -extract "$cfg" "$extracted" >/dev/null 2>&1; then
-    sed -i 's/Kubuntu/AllieOS/g; s/kubuntu/allieos/g' "$extracted"
+    sed -i 's/Kubuntu/AllieOS/g' "$extracted"
+    if [[ $cfg == /boot/grub/grub.cfg ]]; then
+      # A positive firmware smoke signal without depending on a graphical console.
+      cat > "$extracted.header" <<'GRUB'
+if serial --unit=0 --speed=115200; then
+  terminal_output --append serial
+  echo ALLIEOS_GRUB_READY
+  terminal_output --remove serial
+fi
+GRUB
+      cat "$extracted" >> "$extracted.header"
+      mv "$extracted.header" "$extracted"
+    fi
     boot_args+=( -map "$extracted" "$cfg" )
+    checks+=(".$cfg")
+  elif [[ $cfg == /boot/grub/grub.cfg ]]; then
+    echo "Missing primary GRUB menu" >&2
+    exit 1
   fi
 done
+(
+  cd "$work"
+  # xorriso patches the BIOS image during replay. Rehash every remapped file.
+  awk '$2 !~ /^\.?\/(casper\/filesystem\.squashfs|boot\/grub\/grub\.cfg|EFI\/BOOT\/(grub\.cfg|GRUB\.CFG)|boot\/grub\/i386-pc\/eltorito\.img)$/' original.md5
+  md5sum "${checks[@]}"
+) > "$work/md5sum.txt"
 xorriso -indev "build/$base" -outdev "$output" \
-  -compliance iso_9660_level=3 -map "$work/casper/filesystem.squashfs" /casper/filesystem.squashfs \
+  -volid ALLIEOS_0_1_0 -compliance iso_9660_level=3 -map "$work/casper/filesystem.squashfs" /casper/filesystem.squashfs \
   -map "$work/md5sum.txt" /md5sum.txt "${boot_args[@]}" -boot_image any replay -commit -end
 echo "Checking ISO boot records and embedded filesystem"
 xorriso -indev "$output" -report_el_torito plain > "$work/boot.txt"
@@ -92,8 +118,10 @@ grep -q UEFI "$work/boot.txt"
 grep -q BIOS "$work/boot.txt"
 xorriso -abort_on FAILURE -return_with FAILURE 32 -indev "$output" \
   -compare "$work/casper/filesystem.squashfs" /casper/filesystem.squashfs
+TMPDIR="$work" bash scripts/verify-iso.sh "$output"
+cp "$work/dpkg.tsv" build/release/dpkg.tsv
 python3 -m allieos.cli --profile-dir config/profiles release-metadata \
-  --output-dir build/release --dpkg-inventory build/release/dpkg.tsv \
-  --artifact "$output"
+  --edition "$edition" --output-dir build/release --dpkg-inventory build/release/dpkg.tsv \
+  --artifact "$output" --artifact build/release/dpkg.tsv
 mv "$output" "$image"
 echo "Built $image from $base"

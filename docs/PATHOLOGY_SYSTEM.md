@@ -42,8 +42,9 @@ The current service supports:
 - report drafts, sign-out, explicit amendments, and complete version history;
 - append-only database triggers for report versions and audit events;
 - a SHA-256 hash chain for detecting audit-event alteration;
-- a read-only HTML case archive and JSON API;
+- an HTML case worklist and JSON API;
 - local-only binding and PHI-free request logging by default.
+- a case worklist with synthetic doctor, patient and case registration, draft and amendment forms, comments, adjacent version comparisons and browser printing.
 
 ## Start an evaluation instance
 
@@ -55,10 +56,51 @@ python3 -m allieos.pathology.server \
   --viewer-url-template 'https://viewer.example.invalid/?study={study_instance_uid}&series={series_instance_uid}&instance={sop_instance_uid}'
 ```
 
-Open `http://127.0.0.1:8090`. The server refuses non-loopback bindings. A real
-deployment must place it behind an authenticated TLS reverse proxy that sets a
-trusted `X-Remote-User` value and removes any client-supplied version of that
-header.
+Open `http://127.0.0.1:8090`. The server accepts loopback bindings only.
+The default launcher has no login and records writes as `local-evaluation-user`.
+Use synthetic data on a private workstation. Client identity headers are ignored.
+
+### Try the worklist with named accounts
+
+From the worklist, expand **Register a synthetic patient, doctor or case** to enter a doctor and patient, then assign them to a case. Use Ctrl+P to print the saved history or save a PDF.
+
+The following commands create a new synthetic database with three cases.
+Copy the printed doctor ID into the last account command. Each account command
+prints a generated password once. Save it privately. The directory contains
+the password digests and the doctor mapping. Keep it outside the repository.
+
+```bash
+allie-pathology --database ~/training.db --demo --initialize-only
+allie-pathology --accounts ~/.config/allieos/accounts --issue-account observer reader
+allie-pathology --accounts ~/.config/allieos/accounts --issue-account intake registrar
+allie-pathology --accounts ~/.config/allieos/accounts --issue-account reviewer reporter --doctor-id DOCTOR_ID
+allie-pathology --database ~/training.db --accounts ~/.config/allieos/accounts --port 8091
+```
+
+Visit `http://127.0.0.1:8091` and use the browser login dialog. Readers can
+view records. Registrars can also create doctors, patients, cases and related
+specimens, blocks and slides. Reporters can edit and sign only cases assigned
+to their active doctor identity. Use a private browser window for each account.
+The health endpoint remains public. Accounts are loaded at startup. To revoke
+access, remove the account file and restart the process. HTTP Basic here is
+for local synthetic evaluation only. Institutional authentication, encrypted
+transport, session controls and clinical validation remain outstanding.
+
+### Backup and recovery
+
+The installed service uses `~/.local/share/allieos/pathology.db`. To copy
+that database and restore into a new file for a recovery drill, run
+
+```bash
+allie-recovery backup ~/training-backup.db
+allie-recovery verify ~/training-backup.db
+allie-recovery --database ~/restored.db restore ~/training-backup.db
+```
+
+Use `--database PATH` before the action for a different source or restore target.
+Snapshots use SQLite online backup and check the schema version, database
+integrity, foreign keys and audit chain. Existing destinations are refused.
+Snapshots are unencrypted and exclude image data, Orthanc and accounts.
 
 Initialize a database without starting the server:
 
@@ -72,11 +114,11 @@ Every value below is synthetic. The response IDs from one request are used in
 the next request.
 
 ```bash
-curl -H 'Content-Type: application/json' -H 'X-Remote-User: demo-admin' \
+curl -H 'Content-Type: application/json' \
   -d '{"display_name":"Example Pathologist","external_id":"DOC-DEMO-1"}' \
   http://127.0.0.1:8090/api/doctors
 
-curl -H 'Content-Type: application/json' -H 'X-Remote-User: demo-clerk' \
+curl -H 'Content-Type: application/json' \
   -d '{"mrn":"DEMO-MRN-1","display_name":"Example Patient","metadata":{"source":"synthetic"}}' \
   http://127.0.0.1:8090/api/patients
 ```
@@ -91,6 +133,22 @@ Report endpoints are:
 - `POST /api/reports/draft`
 - `POST /api/reports/sign`
 - `POST /api/reports/amend`
+
+Each report write must include `expected_version`. Use `0` to create the first
+draft; use the report's `current_version` for subsequent draft saves, sign-out,
+or amendments. The service checks this value while holding an immediate SQLite
+write transaction, and returns a stale-version error when another editor has
+changed the report. Signed reports remain immutable and amendments require a
+reason. The case page provides a browser form that follows the same version
+check; its Print case control uses a print-friendly stylesheet. A slide with a
+recorded image/DICOM reference but no configured viewer template is labeled as
+having a reference without a viewer link; it is not shown as archived.
+Draft, sign, and amend operations also require an active doctor record. HTML
+form writes validate same-origin request metadata and keep signing in a separate
+form tied to the saved version, so unsaved text is never silently discarded.
+The form token and origin checks protect browser submissions. Use the account
+mode above to bind report operations to a named user. Supply the assigned
+doctor ID in `author_id` for drafts and amendments or `doctor_id` for sign-out.
 
 Read endpoints are:
 

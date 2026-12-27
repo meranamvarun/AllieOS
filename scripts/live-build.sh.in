@@ -10,9 +10,15 @@ unpack_source() {
 ALLIEOS_ARCHIVE
 }
 fail() { echo "AllieOS: $*" >&2; exit 1; }
+export ALLIEOS_EDITION=${ALLIEOS_EDITION:-complete}
+case "$ALLIEOS_EDITION" in
+  complete|laboratory|research|core) ;;
+  *) fail "Unknown edition: $ALLIEOS_EDITION" ;;
+esac
 case ${1:-} in
   --help|-h)
     echo "bash $self [mounted-output-directory]"
+    echo "Set ALLIEOS_EDITION to complete (default), laboratory, research or core."
     echo "Defaults to the script's directory. Requires an Ubuntu desktop live session and 100 GiB free."
     echo "Use --verify to check the embedded source without building."
     exit 0 ;;
@@ -45,7 +51,7 @@ print(p)' "$dest")
   fail "Need at least 100 GiB free in $dest."
 if (( EUID != 0 )); then
   echo "Building in $dest. Root access is needed for live-session packages and filesystem mounts."
-  exec sudo -- bash "$self" "$dest"
+  exec sudo -- env ALLIEOS_EDITION="$ALLIEOS_EDITION" bash "$self" "$dest"
 fi
 umask 022
 out=$(mktemp -d "$dest/AllieOS-$(date +%Y%m%d-%H%M%S)-XXXXXX")

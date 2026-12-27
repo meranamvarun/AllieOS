@@ -31,6 +31,7 @@ chmod 0755 /usr/local/bin/allie-pathology
 cat > /usr/local/bin/allie-pathology-launch <<'LAUNCHER'
 #!/bin/sh
 set -eu
+umask 077
 mkdir -p "$HOME/.local/share/allieos"
 systemctl --user start allie-pathology.service
 attempt=0
@@ -54,6 +55,7 @@ After=default.target
 
 [Service]
 Type=simple
+UMask=0077
 ExecStart=/usr/local/bin/allie-pathology --database=%h/.local/share/allieos/pathology.db --port=8090
 Restart=on-failure
 RestartSec=2

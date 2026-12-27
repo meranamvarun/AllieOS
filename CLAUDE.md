@@ -13,14 +13,18 @@ AllieOS is not a medical device and is not validated for diagnosis. Do not claim
 
 ## Current product model
 
-- The live ISO contains the union of packages from all six profiles.
+- The default Complete ISO contains the union of packages from all six profiles.
 - Profiles organize tools by workflow and reproduce the same setup on an existing Ubuntu installation; they are not download gates for the ISO.
 - The six profiles are `clinician`, `pathology-lab`, `medical-student`, `scientist`, `engineer`, and `technician`.
 - `alliectl` lists, inspects, combines, and applies profiles.
-- Micro-Manager 2.0.3 is built from pinned source inside the live-image chroot and is preinstalled in the ISO.
+- Micro-Manager 2.0.3 is built from pinned source inside the live-image chroot and is preinstalled in the Complete and Laboratory editions.
 - Micro-Manager remains an external component of the `pathology-lab` profile so that `alliectl apply pathology-lab` can install it on regular Ubuntu systems.
-- The pathology workflow service and containerized Orthanc, DICOMweb, GDCM, and WSI support are bundled in the ISO. They remain loopback-only until a deploying institution configures and validates remote access.
+- The pathology workflow service and containerized Orthanc, DICOMweb, GDCM, and WSI support are bundled in Complete and Laboratory. They remain loopback-only until a deploying institution configures and validates remote access.
 - Release metadata includes SPDX and CycloneDX SBOMs plus SHA-256 checksums.
+
+Core includes the shared desktop. Research adds scientist and engineer. Laboratory adds clinician, pathology-lab and technician. All editions retain the six profile definitions.
+
+@harness/PLAYBOOK.md
 
 ## Important paths
 
@@ -28,12 +32,13 @@ AllieOS is not a medical device and is not validated for diagnosis. Do not claim
 - `allieos/profiles.py`: profile loading, validation, and deterministic resolution.
 - `allieos/cli.py`: `alliectl` commands and registered external-component installers.
 - `allieos/release.py`: SPDX, CycloneDX, and checksum generation.
-- `scripts/build-image.sh`: AllieOS image builder. It generates a package list containing every profile package and runs the Micro-Manager build hook.
+- `scripts/build-image.sh`: AllieOS image builder. It resolves the selected edition and runs its registered installers.
 - `scripts/install-micromanager.sh`: pinned, idempotent Micro-Manager source installer and desktop integration.
 - `scripts/install-pathology-platform.sh`: local workflow service, desktop launcher, user service, and Orthanc safety configuration.
 - `allieos/pathology/`: patient, case, specimen, slide, report, lookup, and audit workflow.
 - `docs/third-party/micro-manager.md`: provenance, licensing, sandbox decision, update ownership, and removal procedure.
 - `docs/third-party/pathology-platform.md`: Orthanc-stack provenance, licensing, isolation, update ownership, and removal procedure.
+- `harness/README.md`: portable checks, local session reviews and developer workflow.
 - `tests/`: unit and CLI coverage.
 
 ## Development commands

@@ -12,9 +12,14 @@ license = { text = "GPL-3.0-only" }
 authors = [{ name = "AllieOS contributors" }]
 dependencies = []
 
+[project.optional-dependencies]
+desktop = ["PySide6>=6.5"]
+
 [project.scripts]
 alliectl = "allieos.cli:main"
 allie-pathology = "allieos.pathology.server:main"
+allieos-welcome = "allieos.desktop:main"
+allie-recovery = "allieos.recovery:main"
 
 [tool.setuptools]
 packages = ["allieos", "allieos.pathology"]
