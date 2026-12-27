@@ -51,7 +51,6 @@ if [[ -e $policy || -L $policy ]]; then mv "$policy" "$root/run/policy.original"
 printf '#!/bin/sh\nexit 101\n' > "$policy"
 chmod 755 "$policy"
 chroot "$root" /bin/bash /run/allieos/scripts/provision-root.sh
-cp "$root/run/dpkg.tsv" build/release/dpkg.tsv
 rm "$policy" "$root/etc/resolv.conf"
 if [[ -e $root/run/policy.original || -L $root/run/policy.original ]]; then
   mv "$root/run/policy.original" "$policy"
@@ -60,6 +59,10 @@ if [[ -e $root/run/resolv.original || -L $root/run/resolv.original ]]; then
   mv "$root/run/resolv.original" "$root/etc/resolv.conf"
 fi
 PROVISION
+
+chroot "$root" /usr/bin/dpkg-query -W -f='${db:Status-Status}\t${Package}\t${Version}\t${Architecture}\n' |
+  awk -F '\t' '$1 == "installed" && ($4 == "amd64" || $4 == "all") {print $2 "\t" $3 "\t" $4}' |
+  sort > build/release/dpkg.tsv
 
 mkdir "$work/casper"
 echo "Compressing AllieOS filesystem"
@@ -79,7 +82,7 @@ echo "Checking ISO boot records and embedded filesystem"
 xorriso -indev "$output" -report_el_torito plain > "$work/boot.txt"
 grep -q UEFI "$work/boot.txt"
 grep -q BIOS "$work/boot.txt"
-xorriso -abort_on FAILURE -return_with FAILURE 1 -indev "$output" \
+xorriso -abort_on FAILURE -return_with FAILURE 32 -indev "$output" \
   -compare "$work/casper/filesystem.squashfs" /casper/filesystem.squashfs
 python3 -m allieos.cli --profile-dir config/profiles release-metadata \
   --output-dir build/release --dpkg-inventory build/release/dpkg.tsv \
