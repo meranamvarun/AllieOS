@@ -31,6 +31,17 @@ for component in $components; do
     *) echo "Unknown component: $component" >&2; exit 1 ;;
   esac
 done
+command -v plasma-apply-wallpaperimage
+command -v xdg-user-dir
+rsvg-convert -o /usr/share/backgrounds/allieos/allieos-wallpaper.png branding/allieos-wallpaper.svg
+cat > /etc/xdg/autostart/allieos-plasma.desktop <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=AllieOS Desktop Setup
+OnlyShowIn=KDE;
+Exec=/usr/bin/python3 /opt/allieos/allieos/plasma.py
+X-KDE-autostart-phase=2
+EOF
 apt-get clean
 test -x /usr/local/bin/allieos-welcome
 /usr/bin/python3 -c 'from PySide6 import QtWidgets'

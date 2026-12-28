@@ -28,6 +28,7 @@ def bundle(check=False):
         {
             "allieos/pathology/access.py",
             "allieos/desktop.py",
+            "allieos/plasma.py",
             "allieos/recovery.py",
             "docs/DESKTOP.md",
             "docs/ISO_VALIDATION.md",

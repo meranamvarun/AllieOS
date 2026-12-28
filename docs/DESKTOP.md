@@ -23,3 +23,16 @@ PySide6 must be installed by the image package configuration. The installer
 does not add packages or change privileges. Remove
 `/etc/xdg/autostart/allieos-welcome.desktop` to disable the welcome window at
 login while keeping the Control Center available in the menu.
+
+## Desktop after login
+
+On the ISO, the first Plasma login sets the AllieOS Rainbow Dress wallpaper
+and adds Control Center. Laboratory and Complete also show AllieOS Pathology
+and Micro-Manager. In the live session, Install AllieOS runs the base image's
+Calamares command. The Kubuntu Website and HOW-TO Guides links are removed.
+
+To verify, boot offline, choose Try AllieOS and check the desktop on each
+display. Open the installer and cancel before making disk changes. On a fresh
+installation, check that the live installer is absent. Change the wallpaper,
+remove a shortcut and log in again. Both changes should persist. The setup
+marker is stored at ~/.local/state/allieos/plasma-configured.
