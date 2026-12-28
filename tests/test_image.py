@@ -14,6 +14,24 @@ BASH = shutil.which("bash") if os.name != "nt" else "C:/Program Files/Git/bin/ba
 
 class ImageTests(unittest.TestCase):
     @unittest.skipUnless(BASH and Path(BASH).is_file(), "requires bash and coreutils")
+    def test_live_prompt_preserves_qt_widget_names(self):
+        recipe = (ROOT / "scripts/build-live-prompt.sh").read_text()
+        stage = recipe[recipe.index("sed -i"):recipe.index("rsvg-convert")]
+        with tempfile.TemporaryDirectory() as directory:
+            src = Path(directory) / "src"
+            (src / "translations").mkdir(parents=True)
+            ui = src / "installerprompt.ui"
+            ui.write_text(
+                '<widget name="tryKubuntu">\n<string>  Try Kubuntu</string>\n'
+                '<widget name="installKubuntu">\n<string>  Install Kubuntu</string>\n'
+            )
+            translation = src / "translations/fr.ts"
+            translation.write_text("<translation>Installer Kubuntu</translation>")
+            subprocess.run([BASH, "-ec", stage], cwd=directory, check=True)
+            self.assertIn('name="tryKubuntu"', ui.read_text())
+            self.assertIn('name="installKubuntu"', ui.read_text())
+            self.assertIn("Installer AllieOS", translation.read_text())
+    @unittest.skipUnless(BASH and Path(BASH).is_file(), "requires bash and coreutils")
     def test_branded_configs_have_fresh_checksums(self):
         builder = (ROOT / "scripts/build-image.sh").read_text()
         stage = builder[

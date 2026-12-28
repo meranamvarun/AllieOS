@@ -5,6 +5,20 @@ contents, embedded MD5 manifest, Plymouth splash, volume ID and BIOS/UEFI boot r
 GRUB loads `/casper/initrd` directly, so changes inside the live filesystem alone
 cannot update this splash. Boot the rebuilt image with graphics enabled and check
 for AllieOS between GRUB and the desktop. Repeat after offline installation.
+The live Try/Install chooser is a separate Qt application. Check the AllieOS
+logo and background, switch languages and check that both choices still name
+AllieOS. Test Try offline and Install in separate boots on disposable disks.
+Confirm the language and connection selectors work. The subsequent Calamares
+wizard is outside the scope of the chooser branding.
+
+The image builder rebuilds Ubuntu's GPL-3.0 `kubuntu-installer-prompt` 26.04.3
+from the checksum-pinned Ubuntu source in `scripts/build-live-prompt.sh`.
+It keeps the packaged session launcher and privileges. The modified source,
+including copyright notices, is in `/usr/src/kubuntu-installer-prompt-allieos.tar.xz`.
+The package revision `26.04.3+allieos1` appears in the installed inventory and
+both SBOMs. AllieOS image maintainers review upstream changes before updating
+the pin. To revert, rebuild from the original base without the prompt build
+step. Existing ISOs retain their original splash and chooser.
 
 ```bash
 bash scripts/verify-iso.sh build/live/allieos-rainbow-dress-0.1.0-amd64.iso

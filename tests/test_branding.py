@@ -25,6 +25,11 @@ class BrandingTests(unittest.TestCase):
             ElementTree.parse(source)
             self.assertIn(f'Image("{asset}.png")', script)
 
+    def test_live_prompt_assets(self):
+        for name in ("live-logo", "live-background"):
+            ElementTree.parse(ROOT / "branding" / f"{name}.svg")
+        self.assertIn("build-live-prompt.sh", (ROOT / "scripts/provision-root.sh").read_text())
+
     def test_image_sets_allieos_identity_and_boot_branding(self):
         script = (ROOT / "scripts" / "install-allieos.sh").read_text(encoding="utf-8")
         self.assertIn("apt-get install --no-remove", script)

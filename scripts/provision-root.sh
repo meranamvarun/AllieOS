@@ -22,6 +22,7 @@ mapfile -t targets <<< "$packages"
 apt-get "${apt_options[@]}" --simulate install --no-remove -- "${targets[@]}"
 apt-get "${apt_options[@]}" install -y --no-remove -- "${targets[@]}"
 ALLIEOS_IMAGE_BUILD=1 bash scripts/install-allieos.sh
+bash scripts/build-live-prompt.sh "${apt_options[@]}"
 printf '%s\n' "$edition" > /etc/allieos-edition
 for component in $components; do
   case "$component" in
