@@ -1,3 +1,4 @@
+import json
 import tempfile
 import tarfile
 import os
@@ -76,14 +77,40 @@ class PlasmaSetupTests(unittest.TestCase):
                     plasma.setup(desktop, marker, False)
                 self.assertFalse(marker.exists())
                 self.assertEqual(list(desktop.iterdir()), [desktop / app.name])
-                run.return_value.returncode = 0
-                plasma.setup(desktop, marker, False)
+                with patch.object(plasma, "current_wallpaper", side_effect=[
+                    None, plasma.WALLPAPER, "/usr/share/wallpapers/Kubuntu/",
+                    plasma.WALLPAPER, plasma.WALLPAPER,
+                ]):
+                    run.reset_mock()
+                    run.return_value.returncode = 0
+                    plasma.setup(desktop, marker, False)
+                self.assertEqual(run.call_count, 2)
+                self.assertTrue(marker.exists())
                 run.assert_called_with(["plasma-apply-wallpaperimage", plasma.WALLPAPER])
                 run.reset_mock()
                 (desktop / app.name).unlink()
                 plasma.setup(desktop, marker, False)
                 run.assert_not_called()
                 self.assertEqual(list(desktop.iterdir()), [])
+
+    @patch("allieos.plasma.time.sleep")
+    @patch("allieos.plasma.subprocess.run")
+    def test_wallpaper_without_desktop_folder(self, run, sleep):
+        from allieos import plasma
+
+        run.return_value.returncode = 0
+        settings = {"wallpaperPlugin": {"type": "s", "data": "org.kde.image"},
+                    "Image": {"type": "s", "data": "file://" + plasma.WALLPAPER}}
+        run.return_value.stdout = json.dumps({"type": "a{sv}", "data": [settings]})
+        with tempfile.TemporaryDirectory() as folder:
+            marker = Path(folder) / "done"
+            plasma.setup(None, marker, False)
+            self.assertTrue(marker.exists())
+            self.assertEqual(run.call_count, 2)
+            self.assertEqual(run.call_args.args[0][0], "busctl")
+            settings["Image"]["data"] = "file:///usr/share/wallpapers/AllieOS/"
+            run.return_value.stdout = json.dumps({"type": "a{sv}", "data": [settings]})
+            self.assertEqual(plasma.current_wallpaper(), plasma.WALLPAPER)
 
 
 if __name__ == "__main__":

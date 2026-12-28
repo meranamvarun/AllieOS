@@ -32,11 +32,25 @@ for component in $components; do
   esac
 done
 command -v plasma-apply-wallpaperimage
+command -v busctl
 command -v xdg-user-dir
 # Kubuntu seeds these links into both live and installed user accounts.
 rm -f /etc/skel/Desktop/org.kfocus.web.howtos.desktop \
       /etc/skel/Desktop/org.kubuntu.web.home.desktop
 rsvg-convert -o /usr/share/backgrounds/allieos/allieos-wallpaper.png branding/allieos-wallpaper.svg
+# Give Plasma a native wallpaper package before it creates the first desktop.
+wallpaper=/usr/share/wallpapers/AllieOS
+install -Dm644 /usr/share/backgrounds/allieos/allieos-wallpaper.png \
+  "$wallpaper/contents/images/1920x1080.png"
+cat > "$wallpaper/metadata.json" <<'EOF'
+{"KPlugin":{"Id":"AllieOS","Name":"AllieOS Rainbow Dress"}}
+EOF
+for defaults in /usr/share/plasma/look-and-feel/*/contents/defaults; do
+  [[ -f "$defaults" ]] || continue
+  if grep -q '^Image=Kubuntu$' "$defaults"; then
+    sed -i '/^\[Wallpaper\]$/,/^\[/s/^Image=Kubuntu$/Image=AllieOS/' "$defaults"
+  fi
+done
 cat > /etc/xdg/autostart/allieos-plasma.desktop <<'EOF'
 [Desktop Entry]
 Type=Application

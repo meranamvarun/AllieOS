@@ -36,4 +36,12 @@ To verify, boot offline, choose Try AllieOS and check the desktop on each
 display. Open the installer and cancel before making disk changes. On a fresh
 installation, check that the live installer is absent. Change the wallpaper,
 remove a shortcut and log in again. Both changes should persist. The setup
-marker is stored at ~/.local/state/allieos/plasma-configured.
+marker is stored at `~/.local/state/allieos/plasma-configured`. Setup checks
+the first screen twice, two seconds apart, before saving the marker. The
+wallpaper is also available in Plasma's wallpaper picker as **AllieOS Rainbow
+Dress**. On older images that already completed setup, run this once in
+Konsole as the logged-in user to replace the Kubuntu background:
+
+```sh
+plasma-apply-wallpaperimage /usr/share/backgrounds/allieos/allieos-wallpaper.png
+```
