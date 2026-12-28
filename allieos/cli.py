@@ -32,7 +32,7 @@ EDITIONS = {
     "complete": None,
 }
 DESKTOP = Profile("desktop", "AllieOS desktop", "Shared desktop tools",
-                  ("librsvg2-bin", "plymouth-theme-script", "python3-pyside6.qtwidgets"))
+                  ("librsvg2-bin", "plymouth", "python3-pyside6.qtwidgets"))
 COMPONENT_INSTALLERS = {
     "micro-manager": "install-micromanager.sh",
     "pathology-platform": "install-pathology-platform.sh",

@@ -75,7 +75,7 @@ Use a disposable Ubuntu 26.04 amd64 VM with network access and ample disk space.
 
 ```bash
 sudo apt-get update
-sudo apt-get install curl xorriso squashfs-tools python3 util-linux
+sudo apt-get install curl xorriso squashfs-tools python3 util-linux 3cpio cpio zstd
 bash scripts/validate-packages.sh
 sudo bash scripts/build-image.sh
 ```
@@ -88,7 +88,7 @@ Install the dependencies once inside the VM, with Ubuntu Universe enabled.
 
 ```bash
 sudo apt-get update
-sudo apt-get install ca-certificates curl xorriso squashfs-tools python3 util-linux
+sudo apt-get install ca-certificates curl xorriso squashfs-tools python3 util-linux 3cpio cpio zstd
 ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
 ```
 

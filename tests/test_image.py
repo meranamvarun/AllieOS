@@ -28,9 +28,10 @@ work=$PWD
 input=fixture.iso
 mkdir -p casper
 echo new > casper/filesystem.squashfs
+echo branded > casper/initrd
 echo retained > other
 md5sum ./other > original.md5
-for item in boot/grub/grub.cfg EFI/BOOT/grub.cfg casper/filesystem.squashfs boot/grub/i386-pc/eltorito.img; do
+for item in boot/grub/grub.cfg EFI/BOOT/grub.cfg casper/filesystem.squashfs casper/initrd boot/grub/i386-pc/eltorito.img; do
   echo "00000000000000000000000000000000  ./$item" >> original.md5
 done
 xorriso() {
@@ -42,7 +43,9 @@ xorriso() {
             assertions = """
 grep -q 'Try AllieOS' boot/grub/grub.cfg
 test "$(grep -c ALLIEOS_GRUB_READY boot/grub/grub.cfg)" = 1
-test "$(wc -l < md5sum.txt)" -eq 4
+test "$(wc -l < md5sum.txt)" -eq 5
+grep -Fqx "$(md5sum ./casper/initrd)" md5sum.txt
+[[ ${boot_args[2]} == /casper/initrd ]]
 md5sum --strict --check md5sum.txt
 """
             subprocess.run(

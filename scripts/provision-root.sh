@@ -21,7 +21,7 @@ components=$(python3 -m allieos.cli --profile-dir config/profiles components --e
 mapfile -t targets <<< "$packages"
 apt-get "${apt_options[@]}" --simulate install --no-remove -- "${targets[@]}"
 apt-get "${apt_options[@]}" install -y --no-remove -- "${targets[@]}"
-bash scripts/install-allieos.sh
+ALLIEOS_IMAGE_BUILD=1 bash scripts/install-allieos.sh
 printf '%s\n' "$edition" > /etc/allieos-edition
 for component in $components; do
   case "$component" in

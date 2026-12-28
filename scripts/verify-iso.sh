@@ -6,7 +6,7 @@ if [[ $# != 1 || ! -f $1 ]]; then
   exit 2
 fi
 iso=$(realpath -- "$1")
-for program in xorriso md5sum; do
+for program in xorriso md5sum 3cpio; do
   command -v "$program" >/dev/null || { echo "Missing $program" >&2; exit 2; }
 done
 tmp=$(mktemp -d)
@@ -25,6 +25,15 @@ test -s "$tmp/iso/md5sum.txt"
   grep -q 'AllieOS' boot/grub/grub.cfg
   grep -q 'ALLIEOS_GRUB_READY' boot/grub/grub.cfg
   grep -Eq '^[[:xdigit:]]{32}  \./casper/filesystem\.squashfs$' md5sum.txt
+  grep -Fqx "$(md5sum ./casper/initrd)" md5sum.txt
+  themes=usr/share/plymouth/themes
+  3cpio -x --to-stdout casper/initrd "$themes/default.plymouth" | grep -Fx "ScriptFile=/$themes/allieos/allieos.script"
+  3cpio -x --to-stdout casper/initrd "$themes/text.plymouth" | grep -Fx 'title=AllieOS'
+  3cpio -t casper/initrd > "$tmp/initrd.list"
+  grep -Fx usr/lib/x86_64-linux-gnu/plymouth/script.so "$tmp/initrd.list"
+  for asset in allieos.script field.png cell.png nucleus.png focus-ring.png scan-line.png; do
+    grep -Fx "$themes/allieos/$asset" "$tmp/initrd.list"
+  done
   for path in boot/grub/grub.cfg EFI/BOOT/grub.cfg EFI/BOOT/GRUB.CFG; do
     if [[ -f $path ]]; then
       grep -Fqx "$(md5sum "./$path")" md5sum.txt

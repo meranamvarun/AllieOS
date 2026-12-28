@@ -1,7 +1,10 @@
 # ISO validation
 
-After building the release image, validate its ISO9660 contents, embedded
-MD5 manifest, volume ID and BIOS/UEFI boot records:
+After building the release image, use xorriso and 3cpio to validate the ISO9660
+contents, embedded MD5 manifest, Plymouth splash, volume ID and BIOS/UEFI boot records.
+GRUB loads `/casper/initrd` directly, so changes inside the live filesystem alone
+cannot update this splash. Boot the rebuilt image with graphics enabled and check
+for AllieOS between GRUB and the desktop. Repeat after offline installation.
 
 ```bash
 bash scripts/verify-iso.sh build/live/allieos-rainbow-dress-0.1.0-amd64.iso

@@ -9,7 +9,7 @@ source /etc/os-release
 if [[ ! -x /usr/bin/plasmashell ]]; then
   apt-get install --no-remove kubuntu-desktop
 fi
-apt-get install -y --no-install-recommends plymouth-theme-script librsvg2-bin python3-pyside6.qtwidgets
+apt-get install -y --no-install-recommends plymouth librsvg2-bin python3-pyside6.qtwidgets
 target="/opt/allieos"
 install -d "$target" "/usr/local/bin" "/usr/libexec/allieos" \
   "/usr/share/allieos/profiles" "/usr/share/backgrounds/allieos" \
@@ -38,10 +38,28 @@ ImageDir=/usr/share/plymouth/themes/allieos
 ScriptFile=/usr/share/plymouth/themes/allieos/allieos.script
 UseFirmwareBackground=false
 EOF
+themes=/usr/share/plymouth/themes
+cat > "$themes/allieos/allieos-text.plymouth" <<'EOF'
+[Plymouth Theme]
+Name=AllieOS
+Description=AllieOS text boot progress
+ModuleName=ubuntu-text
+
+[ubuntu-text]
+title=AllieOS
+black=0x070b13
+white=0xe8f7f5
+brown=0x82d1cc
+blue=0x111b25
+EOF
 if command -v update-alternatives >/dev/null; then
   update-alternatives --install /usr/share/plymouth/themes/default.plymouth default.plymouth \
     /usr/share/plymouth/themes/allieos/allieos.plymouth 100
   update-alternatives --set default.plymouth /usr/share/plymouth/themes/allieos/allieos.plymouth
+  if compgen -G '/usr/lib/*/plymouth/ubuntu-text.so' >/dev/null; then
+    update-alternatives --install "$themes/text.plymouth" text.plymouth "$themes/allieos/allieos-text.plymouth" 100
+    update-alternatives --set text.plymouth "$themes/allieos/allieos-text.plymouth"
+  fi
 fi
 install -d /etc/plymouth
 cat > /etc/plymouth/plymouthd.conf <<'EOF'
@@ -87,7 +105,10 @@ from allieos.recovery import main
 raise SystemExit(main())
 PY
 chmod 755 /usr/local/bin/allie-recovery
-if command -v update-grub >/dev/null; then update-grub; fi
+# The live image has no root block device. build-image.sh updates its GRUB menus.
+if [[ ${ALLIEOS_IMAGE_BUILD:-0} != 1 ]] && command -v update-grub >/dev/null; then
+  update-grub
+fi
 if command -v update-initramfs >/dev/null && compgen -G '/boot/initrd.img-*' >/dev/null; then
   update-initramfs -u -k all
 fi

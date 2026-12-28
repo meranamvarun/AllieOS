@@ -101,7 +101,7 @@ opts=(-o Dir::Etc::sourcelist="$work/ubuntu.list" -o Dir::Etc::sourceparts=-
       -o Acquire::Retries=4 -o DPkg::Lock::Timeout=180 -o APT::Update::Error-Mode=any)
 apt-get "${opts[@]}" update
 apt-get "${opts[@]}" install -y --no-install-recommends --no-remove \
-  ca-certificates curl xorriso squashfs-tools python3 util-linux e2fsprogs
+  ca-certificates curl xorriso squashfs-tools python3 util-linux e2fsprogs 3cpio cpio zstd
 rm -f "$work/ubuntu.list"
 stage="temporary Linux workspace"
 echo "Preparing an 80 GiB temporary disk file. This may take time on USB storage."

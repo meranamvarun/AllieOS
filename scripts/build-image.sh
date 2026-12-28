@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
   echo "Run with sudo in a disposable Ubuntu amd64 session." >&2
   exit 2
 }
-for program in curl xorriso unsquashfs mksquashfs python3 unshare; do
+for program in curl xorriso unsquashfs mksquashfs python3 unshare 3cpio cpio zstd; do
   command -v "$program" >/dev/null || { echo "Missing $program" >&2; exit 2; }
 done
 edition=${ALLIEOS_EDITION:-complete}
@@ -33,6 +33,7 @@ root=$work/root
 echo "Preparing the AllieOS base image in $work"
 xorriso -osirrox on -indev "$input" \
   -extract /casper/filesystem.squashfs "$work/base.squashfs" \
+  -extract /casper/initrd "$work/base.initrd" \
   -extract /md5sum.txt "$work/original.md5"
 unsquashfs -no-progress -d "$root" "$work/base.squashfs"
 rm "$work/base.squashfs"
@@ -86,11 +87,39 @@ if [[ -n ${ALLIEOS_EXPECTED_INVENTORY:-} ]]; then
   diff -u -- "$ALLIEOS_EXPECTED_INVENTORY" "$work/dpkg.tsv"
 fi
 mkdir "$work/casper"
+# GRUB loads this archive directly. Keep early microcode archives byte-for-byte
+# and edit only the final archive so Casper's UUID and kernel modules survive.
+ramfs=$work/ramfs
+mkdir "$ramfs"
+3cpio --examine --raw "$work/base.initrd" > "$work/archives"
+offset=$(tail -n 1 "$work/archives" | cut -f1)
+[[ $offset =~ ^[0-9]+$ ]]
+head -c "$offset" "$work/base.initrd" > "$work/casper/initrd"
+tail -c "+$((offset + 1))" "$work/base.initrd" > "$work/main.initrd"
+3cpio -x -C "$ramfs" "$work/main.initrd"
+test -e "$ramfs/scripts/casper"
+themes=usr/share/plymouth/themes
+install -d "$ramfs/$themes/allieos" "$ramfs/etc/plymouth"
+install -m644 "$root/$themes/allieos/"*.{png,script,plymouth} "$ramfs/$themes/allieos/"
+install -m644 "$root/etc/plymouth/plymouthd.conf" "$ramfs/etc/plymouth/"
+# Replace links themselves, including absolute links into /etc/alternatives.
+for entry in default:allieos text:allieos-text; do
+  cp --remove-destination "$root/$themes/allieos/${entry#*:}.plymouth" "$ramfs/$themes/${entry%:*}.plymouth"
+done
+for plugin in script ubuntu-text; do
+  module=usr/lib/x86_64-linux-gnu/plymouth/$plugin.so
+  install -Dm644 "$root/$module" "$ramfs/$module"
+done
+(
+  cd "$ramfs"
+  find . -print0 | LC_ALL=C sort -z | cpio --null -o -H newc | zstd -q -T2
+) >> "$work/casper/initrd"
 echo "Compressing AllieOS filesystem"
 mksquashfs "$root" "$work/casper/filesystem.squashfs" -noappend -no-progress -processors 2 -comp xz
 output=$work/$(basename "$image")
 boot_args=()
-checks=(./casper/filesystem.squashfs)
+boot_args+=( -map "$work/casper/initrd" /casper/initrd )
+checks=(./casper/filesystem.squashfs ./casper/initrd)
 for cfg in /boot/grub/grub.cfg /EFI/BOOT/grub.cfg /EFI/BOOT/GRUB.CFG; do
   extracted="$work$cfg"
   mkdir -p "$(dirname "$extracted")"
@@ -118,7 +147,7 @@ done
 (
   cd "$work"
   # xorriso patches the BIOS image during replay. Rehash every remapped file.
-  awk '$2 !~ /^\.?\/(casper\/filesystem\.squashfs|boot\/grub\/grub\.cfg|EFI\/BOOT\/(grub\.cfg|GRUB\.CFG)|boot\/grub\/i386-pc\/eltorito\.img)$/' original.md5
+  awk '$2 !~ /^\.?\/(casper\/(filesystem\.squashfs|initrd)|boot\/grub\/grub\.cfg|EFI\/BOOT\/(grub\.cfg|GRUB\.CFG)|boot\/grub\/i386-pc\/eltorito\.img)$/' original.md5
   md5sum "${checks[@]}"
 ) > "$work/md5sum.txt"
 xorriso -indev "$input" -outdev "$output" \
