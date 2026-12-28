@@ -8,6 +8,12 @@ THEME = ROOT / "branding" / "plymouth" / "allieos"
 
 
 class BrandingTests(unittest.TestCase):
+    def test_image_removes_kubuntu_links_from_new_accounts(self):
+        script = (ROOT / "scripts/provision-root.sh").read_text(encoding="utf-8")
+        for name in ("org.kfocus.web.howtos", "org.kubuntu.web.home"):
+            self.assertIn(f"/etc/skel/Desktop/{name}.desktop", script)
+        self.assertNotIn("/etc/skel/Desktop/*", script)
+
     def test_plymouth_theme_references_existing_sources(self):
         descriptor = (THEME / "allieos.plymouth").read_text(encoding="utf-8")
         script = (THEME / "allieos.script").read_text(encoding="utf-8")

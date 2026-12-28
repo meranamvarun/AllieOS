@@ -33,6 +33,9 @@ for component in $components; do
 done
 command -v plasma-apply-wallpaperimage
 command -v xdg-user-dir
+# Kubuntu seeds these links into both live and installed user accounts.
+rm -f /etc/skel/Desktop/org.kfocus.web.howtos.desktop \
+      /etc/skel/Desktop/org.kubuntu.web.home.desktop
 rsvg-convert -o /usr/share/backgrounds/allieos/allieos-wallpaper.png branding/allieos-wallpaper.svg
 cat > /etc/xdg/autostart/allieos-plasma.desktop <<'EOF'
 [Desktop Entry]

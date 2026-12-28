@@ -29,7 +29,8 @@ login while keeping the Control Center available in the menu.
 On the ISO, the first Plasma login sets the AllieOS Rainbow Dress wallpaper
 and adds Control Center. Laboratory and Complete also show AllieOS Pathology
 and Micro-Manager. In the live session, Install AllieOS runs the base image's
-Calamares command. The Kubuntu Website and HOW-TO Guides links are removed.
+Calamares command. The image omits the Kubuntu Website and HOW-TO Guides
+links from the desktop template for both live and installed accounts.
 
 To verify, boot offline, choose Try AllieOS and check the desktop on each
 display. Open the installer and cancel before making disk changes. On a fresh
